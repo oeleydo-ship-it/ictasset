@@ -1,0 +1,1 @@
+@include('asset-models.create', ['asset_model' => $asset_model])

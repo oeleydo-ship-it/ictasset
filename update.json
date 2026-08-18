@@ -1,0 +1,10 @@
+{
+    "version": "1.1.0",
+    "type": "minor",
+    "description": "Feature update with new reporting capabilities",
+    "changelog": "- Added new asset reports\n- Fixed assignment bug\n- Improved performance",
+    "min_php_version": "8.2",
+    "requires_migration": true,
+    "backup_before": true,
+    "release_date": "2026-03-12"
+}

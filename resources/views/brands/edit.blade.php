@@ -1,0 +1,1 @@
+@include('brands.create', ['brand' => $brand])

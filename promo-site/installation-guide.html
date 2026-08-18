@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Server Installation Guide | ICTAsset</title>
+  <meta name="description" content="Install ICTAsset on a live server using the built-in auto installer. Review server requirements, deployment steps, database setup, and post-installation tasks.">
+  <meta name="keywords" content="ICTAsset installation, live server installer, Laravel auto installer, self-hosted deployment guide">
+  <meta name="robots" content="index, follow">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container navbar">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">IA</span>
+        <span>ICT Asset<small>Asset intelligence for modern teams</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="solutions.html">Solutions</a>
+        <a href="about.html">About</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <a class="nav-cta" href="contact.html">Get in Touch</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="page-badge">Installation Guide</span>
+        <h1>Deploy ICTAsset on your live server with the built-in auto installer.</h1>
+        <p>This guide explains how to prepare your hosting environment, run the installation wizard, migrate the database, create the administrator account, and secure the deployment for production use.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container split">
+        <article class="story-card">
+          <span class="kicker">Installer flow</span>
+          <h3>Built-in web installer steps</h3>
+          <ul class="check-list">
+            <li>Welcome screen at <strong>/install</strong></li>
+            <li>Server requirement and writable path checks</li>
+            <li>Database and application URL configuration</li>
+            <li>Automatic migration and RBAC seeding</li>
+            <li>Optional demo data import</li>
+            <li>Administrator account creation</li>
+          </ul>
+        </article>
+        <article class="story-card">
+          <span class="kicker">Best for</span>
+          <h3>Shared hosting, VPS, and on-prem servers</h3>
+          <p>The installer is designed for live deployments where the application files are already uploaded and web access is available. It works well with common environments such as cPanel hosting, CloudPanel servers, XAMPP, and AMPPS, in addition to standard Apache or Nginx VPS deployments.</p>
+          <div class="callout">Recommended URL after upload: <strong>https://your-domain.com/install</strong></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section bg-soft">
+      <div class="container">
+        <div class="section-head">
+          <h2>1. Prepare the live server</h2>
+          <p>Make sure the hosting environment matches the installer checks before opening the wizard.</p>
+        </div>
+        <div class="modules-grid">
+          <article class="module-card">
+            <div class="module-icon">1</div>
+            <h3>Server software</h3>
+            <ul class="module-list">
+              <li>PHP 8.2 or newer</li>
+              <li>MySQL, MariaDB, PostgreSQL, or SQLite</li>
+              <li>Apache or Nginx with PHP support</li>
+              <li>HTTPS configured for production</li>
+            </ul>
+          </article>
+          <article class="module-card">
+            <div class="module-icon">2</div>
+            <h3>Supported environments</h3>
+            <ul class="module-list">
+              <li>cPanel shared hosting or VPS hosting</li>
+              <li>CloudPanel-managed PHP servers</li>
+              <li>XAMPP for local or staging deployments</li>
+              <li>AMPPS for local or staging deployments</li>
+            </ul>
+          </article>
+          <article class="module-card">
+            <div class="module-icon">3</div>
+            <h3>Required PHP extensions</h3>
+            <ul class="module-list">
+              <li>BCMath</li>
+              <li>Ctype</li>
+              <li>JSON</li>
+              <li>Mbstring</li>
+              <li>OpenSSL</li>
+              <li>PDO and PDO MySQL</li>
+              <li>Tokenizer, XML, Fileinfo, Zip, cURL, GD</li>
+            </ul>
+          </article>
+          <article class="module-card">
+            <div class="module-icon">4</div>
+            <h3>Writable paths</h3>
+            <ul class="module-list">
+              <li><code>storage/app</code></li>
+              <li><code>storage/framework</code></li>
+              <li><code>storage/logs</code></li>
+              <li><code>bootstrap/cache</code></li>
+              <li><code>public</code></li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>2. Upload the application</h2>
+          <p>Place the project on the live server and point your web root to the application public directory.</p>
+        </div>
+        <div class="showcase-layout">
+          <article class="glass-card">
+            <span class="kicker">File deployment</span>
+            <ul class="page-list">
+              <li>Upload the full application package to the server.</li>
+              <li>Keep the Laravel project structure intact.</li>
+              <li>Point the domain or subdomain document root to the <code>public</code> folder.</li>
+              <li>If using shared hosting without document root control, place the app carefully and expose only public web files.</li>
+            </ul>
+          </article>
+          <article class="glass-card">
+            <span class="kicker">Database readiness</span>
+            <ul class="page-list">
+              <li>Create the database before running the installer.</li>
+              <li>Create a database user with full privileges on that database.</li>
+              <li>Keep the host, port, database name, username, and password ready.</li>
+              <li>For SQLite, prepare a writable database file path.</li>
+            </ul>
+          </article>
+        </div>
+        <div class="callout">Environment examples: use cPanel or CloudPanel on live hosting, and XAMPP or AMPPS for local testing before production deployment.</div>
+      </div>
+    </section>
+
+    <section class="section bg-soft">
+      <div class="container">
+        <div class="section-head">
+          <h2>3. Run the auto installer</h2>
+          <p>Open the installer in a browser and follow the guided steps.</p>
+        </div>
+        <div class="doc-steps">
+          <article class="doc-step">
+            <div class="doc-step-number">01</div>
+            <div>
+              <h3>Open the installer</h3>
+              <p>Visit <strong>/install</strong> on your domain. If the platform is not yet marked as installed, the setup wizard will start.</p>
+            </div>
+          </article>
+          <article class="doc-step">
+            <div class="doc-step-number">02</div>
+            <div>
+              <h3>Review requirements</h3>
+              <p>The installer checks PHP version, required extensions, and writable directories. Fix any failed check before continuing.</p>
+            </div>
+          </article>
+          <article class="doc-step">
+            <div class="doc-step-number">03</div>
+            <div>
+              <h3>Enter application and database settings</h3>
+              <p>Provide the application name, live URL, database driver, host, port, database name, username, and password. The installer validates the connection before saving the environment file.</p>
+            </div>
+          </article>
+          <article class="doc-step">
+            <div class="doc-step-number">04</div>
+            <div>
+              <h3>Run migration</h3>
+              <p>The wizard clears caches, generates the app key if needed, runs database migrations, seeds roles and permissions, and optionally loads demo data.</p>
+            </div>
+          </article>
+          <article class="doc-step">
+            <div class="doc-step-number">05</div>
+            <div>
+              <h3>Create the admin account</h3>
+              <p>Create the primary administrator login that will manage users, permissions, settings, and system configuration after installation.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container split">
+        <article class="story-card">
+          <span class="kicker">What the installer writes</span>
+          <h3>Automatic actions during setup</h3>
+          <ul class="check-list">
+            <li>Creates or updates the <code>.env</code> file</li>
+            <li>Sets <code>APP_ENV=production</code> and <code>APP_DEBUG=false</code></li>
+            <li>Runs migrations with force mode</li>
+            <li>Seeds RBAC permissions</li>
+            <li>Attempts to create the storage link</li>
+            <li>Marks the app as installed in <code>storage/installed</code></li>
+          </ul>
+        </article>
+        <article class="story-card">
+          <span class="kicker">Post-install checklist</span>
+          <h3>Production hardening steps</h3>
+          <ul class="check-list">
+            <li>Verify HTTPS and correct <code>APP_URL</code></li>
+            <li>Confirm mail settings if notifications are needed</li>
+            <li>Restrict file permissions appropriately</li>
+            <li>Back up the database and application files</li>
+            <li>Remove or block public access to installer routes after deployment policy review</li>
+            <li>Log in as admin and review roles, settings, and branding</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section bg-soft">
+      <div class="container">
+        <div class="section-head">
+          <h2>Troubleshooting on live hosting</h2>
+          <p>These are the most common deployment issues for shared hosting and VPS environments.</p>
+        </div>
+        <div class="modules-grid">
+          <article class="module-card">
+            <div class="module-icon">A</div>
+            <h3>Installer cannot continue</h3>
+            <ul class="module-list">
+              <li>Enable missing PHP extensions in the hosting panel</li>
+              <li>Update folder ownership or writable permissions</li>
+              <li>Make sure the server is using the correct PHP version</li>
+            </ul>
+          </article>
+          <article class="module-card">
+            <div class="module-icon">B</div>
+            <h3>Database connection fails</h3>
+            <ul class="module-list">
+              <li>Double-check DB host and port</li>
+              <li>Confirm database user privileges</li>
+              <li>Verify remote DB access if the database is on another server</li>
+            </ul>
+          </article>
+          <article class="module-card">
+            <div class="module-icon">C</div>
+            <h3>Migration step fails</h3>
+            <ul class="module-list">
+              <li>Review server logs and Laravel logs</li>
+              <li>Ensure <code>storage</code> and <code>bootstrap/cache</code> are writable</li>
+              <li>Check that the SQL user can create and alter tables</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <a class="brand" href="index.html">
+          <span class="brand-mark">IA</span>
+          <span>ICT Asset Suite<small>Self-Hosted IT Asset Management</small></span>
+        </a>
+        <p class="footer-note">Deploy on your own infrastructure and use the guided installer to get operational quickly.</p>
+      </div>
+      <div>
+        <h4 class="footer-title">Platform</h4>
+        <ul class="page-list">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="solutions.html">Solutions</a></li>
+          <li><a href="pricing.html">Pricing</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="footer-title">Documentation</h4>
+        <ul class="page-list">
+          <li><a href="installation-guide.html">Installation Guide</a></li>
+          <li><a href="platform-guide.html">Platform Guide</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

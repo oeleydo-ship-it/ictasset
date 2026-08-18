@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Self-Hosted IT Asset Management Software | ICTAsset</title>
+  <meta name="description" content="ICTAsset is a self-hosted IT asset management software that helps businesses track hardware, software, licenses, maintenance, and inventory with full control over their data.">
+  <meta name="keywords" content="IT asset management, self-hosted, inventory tracking, hardware management, software licenses, maintenance tracking">
+  <meta name="robots" content="index, follow">
+  <meta property="og:title" content="Self-Hosted IT Asset Management Software | ICTAsset">
+  <meta property="og:description" content="ICTAsset is a self-hosted IT asset management software that helps businesses track hardware, software, licenses, maintenance, and inventory with full control over their data.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .contact-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 60px;
+      align-items: start;
+    }
+
+    .contact-info {
+      display: grid;
+      gap: 24px;
+    }
+
+    .contact-item {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      padding: 28px;
+      background: white;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+
+    .contact-item:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-2px);
+    }
+
+    .contact-icon {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      background: var(--bg-soft);
+      border: 1px solid var(--accent-soft);
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      color: var(--primary);
+    }
+
+    .contact-item h4 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+      color: var(--bg-dark);
+    }
+
+    .contact-item p {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--text-light);
+    }
+
+    .contact-item a {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .contact-item a:hover {
+      color: var(--primary-hover);
+    }
+
+    .contact-form-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 48px;
+      box-shadow: var(--shadow);
+    }
+
+    .contact-form-card h2 {
+      font-size: 1.75rem;
+      margin-bottom: 8px;
+      color: var(--bg-dark);
+    }
+
+    .contact-form-card .form-lead {
+      color: var(--text-light);
+      margin-bottom: 32px;
+      font-size: 1rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-dark);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text-dark);
+      background: var(--bg-soft);
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--primary);
+      background: white;
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 140px;
+    }
+
+    .form-submit {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .form-note {
+      font-size: 0.875rem;
+      color: var(--text-light);
+    }
+
+    .btn-submit {
+      background: var(--bg-dark);
+      color: white;
+      padding: 14px 32px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 1rem;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .btn-submit:hover {
+      background: var(--primary-hover);
+      transform: translateY(-2px);
+    }
+
+    .faq-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+
+    .faq-item {
+      padding: 32px;
+      background: white;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+
+    .faq-item h4 {
+      font-size: 1.05rem;
+      color: var(--bg-dark);
+      margin-bottom: 10px;
+    }
+
+    .faq-item p {
+      color: var(--text-light);
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    @media (max-width: 1024px) {
+      .contact-grid { grid-template-columns: 1fr; }
+      .faq-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .form-row { grid-template-columns: 1fr; }
+      .contact-form-card { padding: 28px; }
+      .form-submit { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container navbar">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">IA</span>
+        <span>ICT Asset<small>Self-Hosted IT Asset Management</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="solutions.html">Solutions</a>
+        <a href="about.html">About</a>
+        <a href="pricing.html">Pricing</a>
+        <a class="active" href="contact.html">Contact</a>
+      </nav>
+      <a class="nav-cta" href="contact.html">Get in Touch</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="page-badge">Contact Us</span>
+        <h1>Get in touch with the ICT Asset team</h1>
+        <p>Have questions about deployment, licensing, features, or customization? We are here to help you evaluate and set up the platform for your organization.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container contact-grid">
+
+        <div class="contact-info">
+          <h3 style="font-size:1.5rem; color:var(--bg-dark); margin-bottom:8px;">How can we help?</h3>
+          <p style="color:var(--text-light); margin-bottom:24px; font-size:1rem;">Whether you are evaluating ICT Asset, setting up a deployment, or need assistance with configuration, reach out through any of the channels below.</p>
+
+          <div class="contact-item">
+            <div class="contact-icon">✉</div>
+            <div>
+              <h4>Email Support</h4>
+              <p>For general inquiries, feature questions, and deployment guidance.</p>
+              <a href="mailto:support@ictasset.com">support@ictasset.com</a>
+            </div>
+          </div>
+
+          <div class="contact-item">
+            <div class="contact-icon">🖥</div>
+            <div>
+              <h4>Technical Setup</h4>
+              <p>Self-hosted installation, server requirements, and configuration help.</p>
+              <a href="mailto:technical@ictasset.com">technical@ictasset.com</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="contact-form-card">
+          <h2>Send us a message</h2>
+          <p class="form-lead">Fill in the form below and we will get back to you within one business day.</p>
+
+          <form id="contactForm" action="#" method="POST">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="name">Full Name *</label>
+                <input type="text" id="name" name="name" required>
+              </div>
+              <div class="form-group">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" name="email" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="company">Company</label>
+                <input type="text" id="company" name="company">
+              </div>
+              <div class="form-group">
+                <label for="phone">Phone</label>
+                <input type="tel" id="phone" name="phone">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group full-width">
+                <label for="subject">Subject *</label>
+                <select id="subject" name="subject" required>
+                  <option value="">Select a topic</option>
+                  <option value="General Inquiry">General Inquiry</option>
+                  <option value="Technical Support">Technical Support</option>
+                  <option value="Sales Question">Sales Question</option>
+                  <option value="Feature Request">Feature Request</option>
+                  <option value="Bug Report">Bug Report</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group full-width">
+                <label for="message">Message *</label>
+                <textarea id="message" name="message" rows="6" required placeholder="Tell us about your needs, current setup, and any specific questions you have..."></textarea>
+              </div>
+            </div>
+            <div class="form-submit">
+              <button type="submit" class="btn btn-primary" id="submitBtn">Send Message</button>
+              <span id="formStatus" style="margin-left: 16px; color: var(--success); font-weight: 500;"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="section bg-soft">
+      <div class="container">
+        <div class="section-head">
+          <h2>Frequently asked questions</h2>
+          <p>Quick answers to common questions about ICT Asset.</p>
+        </div>
+        <div class="faq-grid">
+          <div class="faq-item">
+            <h4>What does self-hosted mean?</h4>
+            <p>Self-hosted means the application runs on your own servers or internal infrastructure. You own and control all data—nothing is sent to external cloud services.</p>
+          </div>
+          <div class="faq-item">
+            <h4>What are the server requirements?</h4>
+            <p>ICT Asset runs on a standard PHP/Laravel stack. You need a web server (Apache or Nginx), PHP 8.1+, and a MySQL/MariaDB database. It works on Linux, Windows, or cloud VMs.</p>
+          </div>
+          <div class="faq-item">
+            <h4>Is there a per-user fee?</h4>
+            <p>No. ICT Asset does not charge per user or per asset. Once deployed, you can create as many users and asset records as your server supports.</p>
+          </div>
+          <div class="faq-item">
+            <h4>Can I customize the platform?</h4>
+            <p>Yes. Because it is self-hosted and built on Laravel, the platform can be extended, modified, and integrated with your existing systems and internal tools.</p>
+          </div>
+          <div class="faq-item">
+            <h4>Does it support multiple departments and locations?</h4>
+            <p>Yes. The platform fully supports multi-department and multi-location organizations, with role-based access, location-aware assignments, and department-level reporting.</p>
+          </div>
+          <div class="faq-item">
+            <h4>What asset types are supported?</h4>
+            <p>ICT Asset supports physical assets, accessories, consumables, components, and software licenses—covering the full range of IT inventory and equipment types.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container cta-section">
+        <h2>Ready to get started?</h2>
+        <p>ICT Asset can be deployed in your organization today. Reach out to discuss your setup requirements and we will guide you through the process.</p>
+        <div class="hero-actions" style="justify-content: center;">
+          <a class="btn btn-secondary" href="features.html" style="background: white; color: var(--primary);">View All Features</a>
+          <a class="btn btn-secondary" href="solutions.html" style="background: rgba(255,255,255,0.2); color: white; border-color: rgba(255,255,255,0.3);">See Solutions</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <a class="brand" href="index.html">
+          <span class="brand-mark">IA</span>
+          <span>ICT Asset<small>Self-Hosted IT Asset Management</small></span>
+        </a>
+        <p class="footer-note">A complete, on-premises IT asset management platform—no cloud dependencies, no subscriptions.</p>
+      </div>
+      <div>
+        <h4 class="footer-title">Platform</h4>
+        <ul class="page-list">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="solutions.html">Solutions</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="pricing.html">Pricing</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="footer-title">Documentation</h4>
+        <ul class="page-list">
+          <li><a href="installation-guide.html">Installation Guide</a></li>
+          <li><a href="platform-guide.html">Platform Guide</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <script>
+    // Initialize EmailJS with your public key
+    (function() {
+      emailjs.init("YOUR_PUBLIC_KEY"); // Replace with your EmailJS public key
+    })();
+
+    // Handle form submission
+    document.getElementById('contactForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const submitBtn = document.getElementById('submitBtn');
+      const formStatus = document.getElementById('formStatus');
+      
+      // Disable submit button and show loading
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending...';
+      formStatus.textContent = '';
+      
+      // Get form data
+      const formData = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        company: document.getElementById('company').value,
+        phone: document.getElementById('phone').value,
+        subject: document.getElementById('subject').value,
+        message: document.getElementById('message').value
+      };
+      
+      // Send email using EmailJS
+      emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', formData)
+        .then(function(response) {
+          console.log('SUCCESS!', response.status, response.text);
+          formStatus.textContent = '✓ Message sent successfully!';
+          formStatus.style.color = 'var(--success)';
+          
+          // Reset form
+          document.getElementById('contactForm').reset();
+          
+          // Reset button after 2 seconds
+          setTimeout(function() {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send Message';
+          }, 2000);
+        })
+        .catch(function(error) {
+          console.log('FAILED...', error);
+          formStatus.textContent = '✗ Failed to send. Please try again.';
+          formStatus.style.color = 'var(--error, #ef4444)';
+          
+          // Reset button after 2 seconds
+          setTimeout(function() {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send Message';
+          }, 2000);
+        });
+    });
+  </script>
+</body>
+</html>
