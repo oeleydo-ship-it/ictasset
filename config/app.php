@@ -56,6 +56,10 @@ return [
 
     'force_https' => (bool) env('FORCE_HTTPS', false),
 
+    'installed' => env('APP_INSTALLED'),
+
+    'installer_enabled' => env('INSTALLER_ENABLED'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

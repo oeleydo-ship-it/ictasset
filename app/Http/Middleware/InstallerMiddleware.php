@@ -2,12 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\InstallationStatusService;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 
 class InstallerMiddleware
 {
+    public function __construct(protected InstallationStatusService $installationStatus) {}
+
     public function handle(Request $request, Closure $next)
     {
         // If the app is already installed, skip installer routes
@@ -16,7 +18,7 @@ class InstallerMiddleware
         }
 
         // If the app is NOT installed and user is NOT on installer, redirect
-        if (!$this->isInstalled() && !$request->is('install*')) {
+        if (! $this->isInstalled() && ! $request->is('install*')) {
             return redirect('/install');
         }
 
@@ -25,6 +27,6 @@ class InstallerMiddleware
 
     protected function isInstalled(): bool
     {
-        return File::exists(storage_path('installed'));
+        return $this->installationStatus->isInstalled();
     }
 }

@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Http\Controllers\InstallerController;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Services\HostingEnvironmentService;
+use App\Services\InstallationStatusService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SaasSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -36,6 +38,16 @@ class InstallerControlPanelTest extends TestCase
         if ($this->originalInstalledContent !== null) {
             File::put($installedPath, $this->originalInstalledContent);
         }
+
+        $installingPath = storage_path('framework/installing');
+        if (File::exists($installingPath)) {
+            File::delete($installingPath);
+        }
+
+        config([
+            'app.installed' => null,
+            'app.installer_enabled' => null,
+        ]);
 
         parent::tearDown();
     }
@@ -88,6 +100,7 @@ class InstallerControlPanelTest extends TestCase
     {
         $installedPath = storage_path('installed');
         File::delete($installedPath);
+        config(['app.installer_enabled' => true]);
 
         $sqliteTemp = database_path('installer_probe_test.sqlite');
 
@@ -131,6 +144,7 @@ class InstallerControlPanelTest extends TestCase
             if ($this->originalInstalledContent !== null) {
                 File::put($installedPath, $this->originalInstalledContent);
             }
+            config(['app.installer_enabled' => null]);
         }
     }
 
@@ -177,6 +191,7 @@ class InstallerControlPanelTest extends TestCase
 
         $installedPath = storage_path('installed');
         File::delete($installedPath);
+        config(['app.installer_enabled' => true]);
 
         try {
             $this->post(route('install.admin.create'), [
@@ -201,6 +216,7 @@ class InstallerControlPanelTest extends TestCase
             if ($this->originalInstalledContent !== null) {
                 File::put($installedPath, $this->originalInstalledContent);
             }
+            config(['app.installer_enabled' => null]);
         }
     }
 
@@ -219,5 +235,138 @@ class InstallerControlPanelTest extends TestCase
         $this->assertStringContainsString('RewriteRule (?:^|/)\. - [F,L]', $publicHtaccess);
 
         $this->assertStringContainsString("require __DIR__.'/public/index.php';", $rootIndex);
+    }
+
+    public function test_zero_downtime_git_and_non_control_panel_deployments_skip_installer(): void
+    {
+        $installedPath = storage_path('installed');
+        File::delete($installedPath);
+        config(['app.installed' => null, 'app.installer_enabled' => null]);
+
+        $statusService = app(InstallationStatusService::class);
+
+        $zeroDowntimeDeployments = [
+            'ploi release path' => [['DOCUMENT_ROOT' => '/home/ploi/app.example.com/releases/202612061200/public'], '/home/ploi/app.example.com/releases/202612061200'],
+            'forge current symlink' => [['DOCUMENT_ROOT' => '/home/forge/app.example.com/current/public'], '/home/forge/app.example.com/current'],
+            'deployer release' => [['DOCUMENT_ROOT' => '/var/www/app/releases/42/public'], '/var/www/app/releases/42'],
+            'laravel cloud env' => [['LARAVEL_CLOUD' => '1', 'DOCUMENT_ROOT' => '/var/www/html/public'], '/var/www/html'],
+            'ploi env' => [['PLOI_DEPLOY' => 'true', 'DOCUMENT_ROOT' => '/var/www/html/public'], '/var/www/html'],
+            'forge env' => [['FORGE_SITE_ID' => '12345', 'DOCUMENT_ROOT' => '/var/www/html/public'], '/var/www/html'],
+            'upentra env' => [['UPENTRA_APP_ID' => 'up_999', 'DOCUMENT_ROOT' => '/var/www/html/public'], '/var/www/html'],
+            'coolify env' => [['COOLIFY_APP_ID' => 'cool_1', 'DOCUMENT_ROOT' => '/app/public'], '/app'],
+            'railway env' => [['RAILWAY_ENVIRONMENT' => 'production', 'DOCUMENT_ROOT' => '/app/public'], '/app'],
+            'render env' => [['RENDER' => 'true', 'DOCUMENT_ROOT' => '/app/public'], '/app'],
+            'kubernetes env' => [['KUBERNETES_SERVICE_HOST' => '10.0.0.1', 'DOCUMENT_ROOT' => '/app/public'], '/app'],
+            'plain vps nginx' => [['SERVER_SOFTWARE' => 'nginx/1.24.0', 'DOCUMENT_ROOT' => '/var/www/ictasset/public'], '/var/www/ictasset'],
+        ];
+
+        foreach ($zeroDowntimeDeployments as $label => [$server, $basePath]) {
+            $this->assertFalse(
+                $statusService->shouldRunInstaller($server, $basePath, checkDatabase: false),
+                "Expected installer NOT to run for {$label}"
+            );
+            $this->assertTrue(
+                $statusService->isInstalled($server, $basePath, checkDatabase: false),
+                "Expected app to be treated as installed for {$label}"
+            );
+        }
+
+        // HTTP verification: on non-control-panel / Git deployment without storage/installed,
+        // GET / does not redirect to /install, and GET /install redirects to /
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get(route('install.index'))->assertRedirect('/');
+    }
+
+    public function test_manual_control_panel_installations_activate_installer_when_uninstalled(): void
+    {
+        $installedPath = storage_path('installed');
+        File::delete($installedPath);
+        config(['app.installed' => null, 'app.installer_enabled' => null]);
+
+        $statusService = app(InstallationStatusService::class);
+
+        $controlPanels = [
+            'cpanel' => [['DOCUMENT_ROOT' => '/home/acme/public_html'], '/home/acme/public_html'],
+            'plesk' => [['DOCUMENT_ROOT' => '/var/www/vhosts/acme.com/httpdocs/public'], '/var/www/vhosts/acme.com/httpdocs'],
+            'directadmin' => [['DOCUMENT_ROOT' => '/home/da/domains/acme.com/public_html/public'], '/home/da/domains/acme.com/public_html'],
+            'cloudpanel' => [['DOCUMENT_ROOT' => '/home/clp/htdocs/app/public'], '/home/clp/htdocs/app'],
+            'cyberpanel' => [['SERVER_SOFTWARE' => 'LiteSpeed', 'DOCUMENT_ROOT' => '/home/site.com/public_html/public'], '/home/site.com/public_html'],
+            'aapanel' => [['DOCUMENT_ROOT' => '/www/wwwroot/app/public'], '/www/wwwroot/app'],
+            'hestiacp' => [['DOCUMENT_ROOT' => '/home/hcp/web/app.com/public_html/public'], '/home/hcp/web/app.com/public_html'],
+        ];
+
+        foreach ($controlPanels as $label => [$server, $basePath]) {
+            $this->assertTrue(
+                $statusService->shouldRunInstaller($server, $basePath),
+                "Expected installer to run for fresh manual {$label} deployment"
+            );
+        }
+
+        // HTTP middleware test simulating cPanel DOCUMENT_ROOT
+        $hadOriginalDocRoot = array_key_exists('DOCUMENT_ROOT', $_SERVER);
+        $originalDocRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = '/home/acme/public_html';
+
+        try {
+            $this->get('/')->assertRedirect('/install');
+            $this->get(route('install.index'))->assertOk();
+        } finally {
+            if ($hadOriginalDocRoot) {
+                $_SERVER['DOCUMENT_ROOT'] = $originalDocRoot;
+            } else {
+                unset($_SERVER['DOCUMENT_ROOT']);
+            }
+        }
+    }
+
+    public function test_installer_stays_disabled_when_database_has_users_env_flags_set_or_release_path_used(): void
+    {
+        $installedPath = storage_path('installed');
+        File::delete($installedPath);
+
+        $statusService = app(InstallationStatusService::class);
+        $cpanelServer = ['DOCUMENT_ROOT' => '/home/acme/public_html'];
+        $cpanelPath = '/home/acme/public_html';
+
+        // Release directory inside a cPanel-like path should still skip installer
+        $this->assertFalse($statusService->shouldRunInstaller(
+            ['DOCUMENT_ROOT' => '/home/acme/public_html/releases/101/public'],
+            '/home/acme/public_html/releases/101',
+            checkDatabase: false
+        ));
+
+        // Explicit APP_INSTALLED=true disables installer even on cPanel
+        config(['app.installed' => true, 'app.installer_enabled' => null]);
+        $this->assertFalse($statusService->shouldRunInstaller($cpanelServer, $cpanelPath));
+
+        // Explicit INSTALLER_ENABLED=false disables installer even on cPanel
+        config(['app.installed' => null, 'app.installer_enabled' => false]);
+        $this->assertFalse($statusService->shouldRunInstaller($cpanelServer, $cpanelPath));
+
+        // Existing users in database treat installation as complete when not mid-wizard
+        config(['app.installed' => null, 'app.installer_enabled' => null]);
+        User::factory()->create();
+        $this->assertFalse($statusService->shouldRunInstaller($cpanelServer, $cpanelPath));
+        $this->assertTrue($statusService->isInstalled($cpanelServer, $cpanelPath));
+
+        // While wizard is in progress (storage/framework/installing exists), installer stays active until complete()
+        $statusService->markWizardInProgress();
+        $this->assertTrue($statusService->shouldRunInstaller($cpanelServer, $cpanelPath));
+        $statusService->clearWizardInProgress();
+        $this->assertFalse($statusService->shouldRunInstaller($cpanelServer, $cpanelPath));
+    }
+
+    public function test_explicit_installer_opt_in_allows_manual_vps_wizard_when_no_users_exist(): void
+    {
+        $installedPath = storage_path('installed');
+        File::delete($installedPath);
+
+        config(['app.installed' => null, 'app.installer_enabled' => true]);
+
+        $statusService = app(InstallationStatusService::class);
+        $vpsServer = ['SERVER_SOFTWARE' => 'nginx/1.24.0', 'DOCUMENT_ROOT' => '/var/www/app/public'];
+
+        $this->assertTrue($statusService->shouldRunInstaller($vpsServer, '/var/www/app'));
+        $this->get('/')->assertRedirect('/install');
     }
 }

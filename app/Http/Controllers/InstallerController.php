@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\HostingEnvironmentService;
+use App\Services\InstallationStatusService;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,10 @@ use Illuminate\Validation\Rule;
 
 class InstallerController extends Controller
 {
-    public function __construct(protected HostingEnvironmentService $envService) {}
+    public function __construct(
+        protected HostingEnvironmentService $envService,
+        protected InstallationStatusService $installationStatus,
+    ) {}
 
     // ─── Step 1: Welcome ────────────────────────────────────────────
 
@@ -103,6 +107,7 @@ class InstallerController extends Controller
             return back()->withInput()->with('error', 'Database user connected but lacks CREATE/DROP table permissions: '.$testResult['message']);
         }
 
+        $this->installationStatus->markWizardInProgress();
         $this->writeEnvFile($request);
 
         try {
@@ -130,6 +135,8 @@ class InstallerController extends Controller
     {
         @set_time_limit(300);
         @ini_set('memory_limit', '256M');
+
+        $this->installationStatus->markWizardInProgress();
 
         try {
             try {
@@ -202,6 +209,8 @@ class InstallerController extends Controller
         ]);
 
         try {
+            $this->installationStatus->markWizardInProgress();
+
             $deploymentMode = $request->input('deployment_mode', 'single') ?: 'single';
             $workspaceName = trim((string) $request->input('workspace_name', '')) ?: 'Default Workspace';
 
@@ -290,6 +299,12 @@ class InstallerController extends Controller
             File::delete($installKeyPath);
         }
 
+        $this->installationStatus->clearWizardInProgress();
+
+        if (! app()->runningUnitTests()) {
+            $this->markEnvInstalled();
+        }
+
         File::put(storage_path('installed'), json_encode([
             'installed_at' => now()->toIso8601String(),
             'version' => config('version.current', '1.0.0'),
@@ -317,7 +332,29 @@ class InstallerController extends Controller
 
     protected function isInstalled(): bool
     {
-        return File::exists(storage_path('installed'));
+        return $this->installationStatus->isInstalled();
+    }
+
+    protected function markEnvInstalled(): void
+    {
+        $envPath = base_path('.env');
+        if (! File::exists($envPath) || ! is_writable($envPath)) {
+            return;
+        }
+
+        $content = File::get($envPath);
+
+        if (preg_match('/^APP_INSTALLED=.*$/m', $content) === 1) {
+            $content = (string) preg_replace('/^APP_INSTALLED=.*$/m', 'APP_INSTALLED=true', $content);
+        } else {
+            $content = rtrim($content)."\nAPP_INSTALLED=true\n";
+        }
+
+        if (preg_match('/^INSTALLER_ENABLED=.*$/m', $content) === 1) {
+            $content = (string) preg_replace('/^INSTALLER_ENABLED=.*$/m', 'INSTALLER_ENABLED=false', $content);
+        }
+
+        File::put($envPath, $content);
     }
 
     /**

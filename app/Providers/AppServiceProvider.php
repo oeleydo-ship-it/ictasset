@@ -8,6 +8,8 @@ use App\Models\Notification;
 use App\Models\PlatformSetting;
 use App\Models\SaasPage;
 use App\Models\User;
+use App\Services\HostingEnvironmentService;
+use App\Services\InstallationStatusService;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -23,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        if (! $this->app->runningInConsole() && ! File::exists(storage_path('installed'))) {
+        if (! $this->app->runningInConsole() && (new InstallationStatusService(new HostingEnvironmentService))->shouldRunInstaller(checkDatabase: false)) {
             config([
                 'session.driver' => 'file',
                 'cache.default' => 'file',
