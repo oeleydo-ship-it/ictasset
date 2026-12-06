@@ -13,15 +13,21 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('item-requests.pending') }}" class="btn btn-outline-warning btn-sm">
-                <i class="bi bi-hourglass-split me-1"></i>Pending ({{ $summary['pending_approvals'] }})
-            </a>
-            <a href="{{ route('item-requests.fulfillment') }}" class="btn btn-outline-info btn-sm">
-                <i class="bi bi-box-seam me-1"></i>Fulfillment Queue
-            </a>
-            <a href="{{ route('item-requests.create') }}" class="btn btn-primary btn-sm">
-                <i class="bi bi-plus-lg me-1"></i>New Request
-            </a>
+            @if(auth()->user()->hasAnyPermission(['requests.view_all', 'requests.approve']))
+                <a href="{{ route('item-requests.pending') }}" class="btn btn-outline-warning btn-sm">
+                    <i class="bi bi-hourglass-split me-1"></i>Pending ({{ $summary['pending_approvals'] }})
+                </a>
+            @endif
+            @if(auth()->user()->hasAnyPermission(['requests.view_all', 'requests.fulfill']))
+                <a href="{{ route('item-requests.fulfillment') }}" class="btn btn-outline-info btn-sm">
+                    <i class="bi bi-box-seam me-1"></i>Fulfillment Queue
+                </a>
+            @endif
+            @if(auth()->user()->hasPermission('requests.create'))
+                <a href="{{ route('item-requests.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i>New Request
+                </a>
+            @endif
         </div>
     </div>
 

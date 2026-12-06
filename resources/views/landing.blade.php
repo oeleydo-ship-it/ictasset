@@ -22,7 +22,7 @@
         <div class="container text-center py-4">
             <h1 class="fw-bold display-5">ICT asset management as a service</h1>
             <p class="lead text-muted mx-auto" style="max-width:640px;">Run assets, licenses, assignments, and inventory for every company from isolated workspaces — with platform billing, SMTP, and superadmin controls.</p>
-            @if(\App\Models\PlatformSetting::getBool('registration_enabled', true))
+            @if(\App\Models\PlatformSetting::registrationEnabled())
                 <a href="{{ route('register') }}" class="btn btn-primary btn-lg mt-3">Create your workspace</a>
             @endif
         </div>

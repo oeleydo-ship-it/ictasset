@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Allow AutoSSL / Let's Encrypt DCV checks, deny all other dotfiles
+    RewriteCond %{REQUEST_URI} !^/\.well-known/ [NC]
+    RewriteRule (?:^|/)\. - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

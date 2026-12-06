@@ -34,7 +34,7 @@
                                     @endif
                                 </td>
                             @endif
-                            <td><span class="badge bg-outline-secondary" style="font-size:11px;">{{ ucfirst($req->request_type) }}</span></td>
+                            <td><span class="badge text-bg-light border text-secondary" style="font-size:11px;">{{ ucfirst($req->request_type) }}</span></td>
                             <td><span class="text-muted">{{ $req->items->count() }} item(s)</span></td>
                             <td><span class="badge bg-{{ $req->priority_badge }}">{{ $req->priority_label }}</span></td>
                             <td><span class="badge bg-{{ $req->status_badge }}">{{ $req->status_label }}</span></td>

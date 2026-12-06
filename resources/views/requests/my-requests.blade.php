@@ -12,9 +12,11 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('item-requests.create') }}" class="btn btn-primary btn-sm">
-            <i class="bi bi-plus-lg me-1"></i>New Request
-        </a>
+        @if(auth()->user()->hasPermission('requests.create'))
+            <a href="{{ route('item-requests.create') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New Request
+            </a>
+        @endif
     </div>
 
     {{-- Summary Cards --}}

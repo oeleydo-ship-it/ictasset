@@ -38,19 +38,18 @@ class DatabaseSeeder extends Seeder
 
         WorkspaceContext::set($workspace->id);
 
-        $admin = User::query()->firstOrCreate(
-            ['email' => 'admin@ictasset.com'],
-            [
+        $admin = User::query()->firstOrNew(['email' => 'admin@ictasset.com']);
+        if (! $admin->exists) {
+            $admin->fill([
                 'name' => 'Admin User',
                 'password' => 'password',
                 'role' => 'admin',
                 'phone' => '+1 555-0100',
                 'status' => 'active',
                 'is_active' => true,
-                'is_platform_admin' => true,
                 'current_workspace_id' => $workspace->id,
-            ]
-        );
+            ])->forceFill(['is_platform_admin' => true])->save();
+        }
 
         $itStaff = User::query()->firstOrCreate(
             ['email' => 'itstaff@ictasset.com'],

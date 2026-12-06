@@ -41,32 +41,40 @@
 
     <div class="card">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-0 align-middle">
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Owner</th>
+                        <th>Plan</th>
                         <th>Users</th>
                         <th>Status</th>
-                        <th></th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($workspaces as $workspace)
                         <tr>
                             <td>
-                                <a href="{{ route('superadmin.workspaces.show', $workspace) }}">{{ $workspace->name }}</a>
+                                <a href="{{ route('superadmin.workspaces.show', $workspace) }}" class="fw-semibold">{{ $workspace->name }}</a>
                                 <div class="small text-muted">{{ $workspace->email }}</div>
                             </td>
                             <td>{{ $workspace->owner?->name ?? '—' }}</td>
+                            <td>{{ $workspace->activePlan()?->name ?? '—' }}</td>
                             <td>{{ $workspace->users_count }}</td>
                             <td><span class="badge bg-{{ $workspace->status_badge }}">{{ ucfirst($workspace->status) }}</span></td>
                             <td class="text-end">
+                                <form method="POST" action="{{ route('superadmin.workspaces.impersonate', $workspace) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Impersonate owner">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </form>
                                 <a href="{{ route('superadmin.workspaces.edit', $workspace) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="text-center text-muted py-4">No workspaces found.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-4">No workspaces found.</td></tr>
                     @endforelse
                 </tbody>
             </table>

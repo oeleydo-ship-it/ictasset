@@ -22,7 +22,9 @@
                     <li><a class="dropdown-item" href="{{ route('software-licenses.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            <a href="{{ route('software-licenses.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add License</a>
+            @if(auth()->user()?->hasPermission('licenses.create'))
+                <a href="{{ route('software-licenses.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add License</a>
+            @endif
         </div>
     </div>
 
@@ -86,7 +88,7 @@
                     <label class="form-label small mb-0">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All</option>
-                        @foreach(['active','expired','expiring_soon','inactive','suspended','exhausted','overused'] as $s)
+                        @foreach(['active','expired','expiring_soon','partially_expired','inactive','suspended','exhausted','overused'] as $s)
                             <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ ucfirst(str_replace('_',' ',$s)) }}</option>
                         @endforeach
                     </select>
@@ -147,8 +149,15 @@
     <div class="table-container">
         <div class="table-header">
             <h5><i class="bi bi-key me-2"></i>Licenses ({{ $licenses->total() }})</h5>
-            <form class="search-box" method="GET"><i class="bi bi-search"></i><input type="text" name="search"
-                    class="form-control" placeholder="Search..." value="{{ request('search') }}"></form>
+            <form class="search-box" method="GET">
+                @foreach(request()->except('search', 'page') as $k => $v)
+                    @if(is_scalar($v) && $v !== '')
+                        <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                    @endif
+                @endforeach
+                <i class="bi bi-search"></i><input type="text" name="search"
+                    class="form-control" placeholder="Search..." value="{{ request('search') }}">
+            </form>
         </div>
         <div class="table-responsive">
             <table class="table">
@@ -204,11 +213,15 @@
                             <td>
                                 <div class="action-btns">
                                     <a href="{{ route('software-licenses.show', $lic) }}" class="btn btn-icon btn-outline-info btn-sm"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('software-licenses.edit', $lic) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
-                                    <form method="POST" action="{{ route('software-licenses.destroy', $lic) }}" class="d-inline" onsubmit="return confirm('Delete this license?')">
-                                        @csrf @method('DELETE')
-                                        <button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
-                                    </form>
+                                    @if(auth()->user()?->hasPermission('licenses.edit'))
+                                        <a href="{{ route('software-licenses.edit', $lic) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
+                                    @endif
+                                    @if(auth()->user()?->hasPermission('licenses.delete'))
+                                        <form method="POST" action="{{ route('software-licenses.destroy', $lic) }}" class="d-inline" onsubmit="return confirm('Delete this license?')">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function() {
         empSelect.addEventListener('change', function() {
             var id = empSelect.value;
             if (!id) { if (empInfo) empInfo.style.display = 'none'; return; }
-            fetch('/assignments/lookup/employee/' + id)
+            fetch('{{ url('assignments/lookup/employee') }}/' + encodeURIComponent(id))
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (empDept) empDept.textContent = data.department_name || '-';
@@ -219,7 +219,7 @@ document.addEventListener('DOMContentLoaded', function() {
         deptSelect.addEventListener('change', function() {
             var id = deptSelect.value;
             if (!id) { if (deptInfo) deptInfo.style.display = 'none'; return; }
-            fetch('/assignments/lookup/department/' + id)
+            fetch('{{ url('assignments/lookup/department') }}/' + encodeURIComponent(id))
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (deptLoc) deptLoc.textContent = data.location_full || data.location_name || '-';

@@ -30,7 +30,7 @@
             <td>{{ $m->asset?->name ?? '-' }}</td>
             <td>{{ $m->asset?->asset_code ?? '-' }}</td>
             <td><strong>{{ $m->title }}</strong></td>
-            <td>{{ ucfirst(str_replace('_',' ', $m->maintenance_type ?? '-')) }}</td>
+            <td>{{ ucfirst(str_replace('_',' ', $m->type ?? '-')) }}</td>
             <td>{{ ucfirst($m->priority) }}</td>
             <td>{{ ucfirst($m->status) }}</td>
             <td>{{ $m->start_date?->format('Y-m-d') ?? '-' }}</td>

@@ -87,6 +87,28 @@
                 </div>
             </a>
         </div>
+        <div class="col-md-4">
+            <a href="{{ route('reports.licenses') }}" class="card text-decoration-none"
+                style="border-left: 4px solid #0d9488;">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon rounded p-3" style="background: linear-gradient(135deg, #0d9488, #14b8a6);"><i class="bi bi-key text-white fs-4"></i></div>
+                    <div>
+                        <h6 class="fw-bold mb-1 text-dark">Software Licenses Report</h6><small class="text-muted">Seat utilization, compliance, and expirations</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a href="{{ route('reports.depreciation') }}" class="card text-decoration-none"
+                style="border-left: 4px solid #2563eb;">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon rounded p-3" style="background: linear-gradient(135deg, #2563eb, #3b82f6);"><i class="bi bi-graph-down-arrow text-white fs-4"></i></div>
+                    <div>
+                        <h6 class="fw-bold mb-1 text-dark">Depreciation &amp; Valuation</h6><small class="text-muted">Purchase cost, book value, and depreciation</small>
+                    </div>
+                </div>
+            </a>
+        </div>
     </div>
 
     {{-- Quick Export --}}
@@ -105,6 +127,8 @@
                         'consumables'  => ['icon' => 'bi-box2',               'label' => 'Consumables'],
                         'accessories'  => ['icon' => 'bi-headset',            'label' => 'Accessories'],
                         'components'   => ['icon' => 'bi-cpu',                'label' => 'Components'],
+                        'licenses'     => ['icon' => 'bi-key',                'label' => 'Software Licenses'],
+                        'depreciation' => ['icon' => 'bi-graph-down-arrow',   'label' => 'Depreciation'],
                     ];
                 @endphp
                 @foreach($exportTypes as $type => $info)

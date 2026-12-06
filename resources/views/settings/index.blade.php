@@ -72,7 +72,7 @@
                                             <div class="p-3 bg-light rounded text-center"
                                                 style="width: 150px; height: 150px; display: flex; align-items: center; justify-content: center;">
                                                 @if(\App\Models\Setting::get('app_logo'))
-                                                    <img src="{{ Storage::url(\App\Models\Setting::get('app_logo')) }}" alt="App Logo"
+                                                    <img src="{{ Storage::disk('public')->url(\App\Models\Setting::get('app_logo')) }}" alt="App Logo"
                                                         class="img-fluid" style="max-height: 120px; max-width: 120px;">
                                                 @else
                                                     <div class="text-muted"><i class="bi bi-image fs-1 d-block mb-2"></i>No Logo</div>

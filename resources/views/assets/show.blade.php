@@ -21,31 +21,55 @@
             </nav>
         </div>
         @php
+            $authUser = auth()->user();
             $activeAssignment = $asset->activeAssignment;
             $isLocationDeployed = $activeAssignment && $activeAssignment->assignment_type === 'location';
             $isActivelyAssigned = in_array($asset->status, ['assigned', 'deployed']);
+            $canAssignState = in_array($asset->status, ['available', 'in_stock'], true)
+                && ($asset->category?->inheritedDefaults()['allow_assignment'] ?? true);
+            $canTransferState = ! in_array($asset->status, ['retired', 'disposed', 'lost', 'stolen', 'maintenance', 'in_repair'], true);
+            $canStartMaintState = ! in_array($asset->status, ['retired', 'disposed', 'lost', 'stolen', 'maintenance', 'in_repair'], true);
+            $canRetireState = ! in_array($asset->status, ['assigned', 'deployed', 'maintenance', 'in_repair', 'retired', 'disposed'], true);
         @endphp
         <div class="d-flex gap-1 flex-wrap">
-            <a href="{{ route('assets.edit', $asset) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
-            <a href="{{ route('assets.print-label', $asset) }}" class="btn btn-outline-dark btn-sm" target="_blank"><i class="bi bi-printer me-1"></i>Label</a>
-            @if(!$isActivelyAssigned)
-                <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#assignModal"><i class="bi bi-person-plus me-1"></i>Assign</button>
-            @elseif($isLocationDeployed)
-                <button class="btn btn-outline-secondary btn-sm" disabled title="Asset is deployed to a location. Return it first before reassigning."><i class="bi bi-person-plus me-1"></i>Assign</button>
+            @if($authUser?->hasPermission('assets.edit'))
+                <a href="{{ route('assets.edit', $asset) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
             @endif
-            @if($isActivelyAssigned)
+            @if($authUser?->hasPermission('assets.create'))
+                <form method="POST" action="{{ route('assets.duplicate', $asset) }}" class="d-inline">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="Duplicate Asset">
+                        <i class="bi bi-copy me-1"></i>Duplicate
+                    </button>
+                </form>
+            @endif
+            <a href="{{ route('assets.print-label', $asset) }}" class="btn btn-outline-dark btn-sm" target="_blank"><i class="bi bi-printer me-1"></i>Label</a>
+            @if($authUser?->hasPermission('assets.assign'))
+                @if($canAssignState)
+                    <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#assignModal"><i class="bi bi-person-plus me-1"></i>Assign</button>
+                @elseif($isLocationDeployed)
+                    <button class="btn btn-outline-secondary btn-sm" disabled title="Asset is deployed to a location. Return it first before reassigning."><i class="bi bi-person-plus me-1"></i>Assign</button>
+                @endif
+            @endif
+            @if($isActivelyAssigned && $authUser?->hasPermission('assets.return'))
                 <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#returnModal"><i class="bi bi-box-arrow-in-left me-1"></i>Return</button>
             @endif
-            <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal"><i class="bi bi-arrow-left-right me-1"></i>Transfer</button>
-            @if(!in_array($asset->status, ['maintenance','in_repair']))
+            @if($canTransferState && $authUser?->hasPermission('assets.transfer'))
+                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal"><i class="bi bi-arrow-left-right me-1"></i>Transfer</button>
+            @endif
+            @if($canStartMaintState && $authUser?->hasPermission('maintenance.create'))
                 <button class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#maintenanceModal"><i class="bi bi-tools me-1"></i>Maintenance</button>
             @endif
-            @if(!in_array($asset->status, ['retired','disposed']))
+            @if($canRetireState && $authUser?->hasPermission('assets.retire'))
                 <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#retireModal"><i class="bi bi-archive me-1"></i>Retire</button>
             @endif
-            <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadDocModal"><i class="bi bi-upload me-1"></i>Upload</button>
-            <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#auditModal"><i class="bi bi-clipboard-check me-1"></i>Audit</button>
-            @if(auth()->user()->hasPermission('assets.delete') && !in_array($asset->status, ['assigned','deployed','maintenance','in_repair']))
+            @if($authUser?->hasPermission('assets.edit'))
+                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadDocModal"><i class="bi bi-upload me-1"></i>Upload</button>
+            @endif
+            @if($authUser?->hasPermission('assets.audit'))
+                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#auditModal"><i class="bi bi-clipboard-check me-1"></i>Audit</button>
+            @endif
+            @if($authUser?->hasPermission('assets.delete') && !in_array($asset->status, ['assigned','deployed','maintenance','in_repair']))
                 <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteAssetModal"><i class="bi bi-trash me-1"></i>Delete</button>
             @endif
         </div>
@@ -60,7 +84,7 @@
                     <h6 class="fw-semibold border-bottom pb-2 mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>Asset Information</h6>
                     @if($asset->image)
                         <div class="text-center mb-3">
-                            <img src="{{ asset('storage/' . $asset->image) }}" alt="{{ $asset->name }}" class="img-fluid rounded" style="max-height:150px;">
+                            <img src="{{ Storage::disk('public')->url($asset->image) }}" alt="{{ $asset->name }}" class="img-fluid rounded" style="max-height:150px;">
                         </div>
                     @endif
                     <div class="row g-2">
@@ -362,7 +386,9 @@
             {{-- Accessories --}}
             <div class="tab-pane fade" id="tab-accessories">
                 <div class="p-3">
-                    <button class="btn btn-sm btn-outline-primary mb-3" data-bs-toggle="modal" data-bs-target="#linkAccessoryModal"><i class="bi bi-plus me-1"></i>Link Accessory</button>
+                    @if(auth()->user()?->hasPermission('assets.edit'))
+                        <button class="btn btn-sm btn-outline-primary mb-3" data-bs-toggle="modal" data-bs-target="#linkAccessoryModal"><i class="bi bi-plus me-1"></i>Link Accessory</button>
+                    @endif
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0">
@@ -443,7 +469,7 @@
                                     <td><small>{{ $doc->description ?? '-' }}</small></td>
                                     <td><small>{{ $doc->uploadedByUser?->name ?? '-' }}</small></td>
                                     <td><small>{{ $doc->created_at->format('M d, Y') }}</small></td>
-                                    <td><a href="{{ asset('storage/' . $doc->file_path) }}" target="_blank" class="btn btn-xs btn-outline-primary" style="font-size:11px;padding:2px 7px;">View</a></td>
+                                    <td><a href="{{ Storage::disk('public')->url($doc->file_path) }}" target="_blank" class="btn btn-xs btn-outline-primary" style="font-size:11px;padding:2px 7px;">View</a></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="6" class="text-center py-4 text-muted">No documents</td></tr>
@@ -666,7 +692,7 @@
                 const fetchEmployee = () => {
                     const id = empSelect.value;
                     if (!id) { if (empInfo) empInfo.style.display = 'none'; return; }
-                    fetch('/assignments/lookup/employee/' + id)
+                    fetch('{{ url('assignments/lookup/employee') }}/' + encodeURIComponent(id))
                         .then(r => r.json())
                         .then(data => {
                             if (empDept) empDept.textContent = data.department_name || '-';
@@ -683,7 +709,7 @@
                 const fetchDepartment = () => {
                     const id = deptSelect.value;
                     if (!id) { if (deptInfo) deptInfo.style.display = 'none'; return; }
-                    fetch('/assignments/lookup/department/' + id)
+                    fetch('{{ url('assignments/lookup/department') }}/' + encodeURIComponent(id))
                         .then(r => r.json())
                         .then(data => {
                             if (deptLoc) deptLoc.textContent = data.location_full || data.location_name || '-';
@@ -798,6 +824,12 @@
                             <option value="{{ $comp->id }}" data-tracking="{{ $comp->tracking_type }}" data-available="{{ $comp->available_quantity }}">{{ $comp->name }}{{ $comp->sku ? ' (' . $comp->sku . ')' : '' }} — Avail: {{ $comp->available_quantity }}</option>
                         @endforeach
                     </select></div>
+                <div class="mb-3" id="installCompUnitWrap" style="display:none;">
+                    <label class="form-label">Select Unit <span class="text-danger">*</span></label>
+                    <select name="component_unit_id" id="installCompUnitSelect" class="form-select">
+                        <option value="">Select available unit...</option>
+                    </select>
+                </div>
                 <div class="mb-3" id="installCompQtyWrap"><label class="form-label">Quantity <span class="text-danger">*</span></label>
                     <input type="number" name="quantity" class="form-control" min="1" value="1" id="installCompQty"></div>
                 <div class="mb-3"><label class="form-label">Notes</label>
@@ -806,21 +838,54 @@
             <div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Install</button></div>
         </form>
     </div></div></div>
+    @php
+        $componentUnitsMap = $allComponents->mapWithKeys(function ($c) {
+            return [
+                $c->id => $c->availableUnits->map(function ($u) {
+                    return [
+                        'id' => $u->id,
+                        'label' => $u->serial_number ?: ($u->asset_tag ?: 'Unit #'.$u->id),
+                    ];
+                })->values(),
+            ];
+        });
+    @endphp
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const sel = document.getElementById('installCompSelect');
             const form = document.getElementById('installComponentForm');
             const qtyWrap = document.getElementById('installCompQtyWrap');
             const qtyInput = document.getElementById('installCompQty');
+            const unitWrap = document.getElementById('installCompUnitWrap');
+            const unitSelect = document.getElementById('installCompUnitSelect');
+            const installUrlBase = @json(url('components'));
+            const unitsByComponent = @json($componentUnitsMap);
+
             if (sel && form) {
                 sel.addEventListener('change', function() {
                     const opt = sel.options[sel.selectedIndex];
                     const compId = sel.value;
                     if (compId) {
-                        form.action = '/components/' + compId + '/install';
+                        form.action = installUrlBase + '/' + encodeURIComponent(compId) + '/install';
+                        const isSerialized = opt.dataset.tracking === 'serialized';
                         const avail = parseInt(opt.dataset.available) || 1;
                         qtyInput.max = avail;
-                        qtyWrap.style.display = opt.dataset.tracking === 'serialized' ? 'none' : '';
+                        qtyWrap.style.display = isSerialized ? 'none' : '';
+                        qtyInput.value = isSerialized ? 1 : Math.min(parseInt(qtyInput.value) || 1, avail);
+
+                        if (unitWrap && unitSelect) {
+                            unitSelect.innerHTML = '<option value="">Select available unit...</option>';
+                            if (isSerialized) {
+                                (unitsByComponent[compId] || []).forEach(function (u) {
+                                    unitSelect.add(new Option(u.label, u.id));
+                                });
+                                unitWrap.style.display = '';
+                                unitSelect.required = true;
+                            } else {
+                                unitWrap.style.display = 'none';
+                                unitSelect.required = false;
+                            }
+                        }
                     }
                 });
             }

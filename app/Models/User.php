@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 
 class User extends Authenticatable
 {
@@ -16,7 +18,6 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
-        'is_platform_admin',
         'current_workspace_id',
         'avatar',
         'phone',
@@ -39,11 +40,11 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at'   => 'datetime',
-            'password'            => 'hashed',
-            'is_active'           => 'boolean',
-            'is_platform_admin'   => 'boolean',
-            'last_login_at'       => 'datetime',
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
+            'is_platform_admin' => 'boolean',
+            'last_login_at' => 'datetime',
             'password_changed_at' => 'datetime',
         ];
     }
@@ -53,14 +54,17 @@ class User extends Authenticatable
     {
         return $this->role === 'admin';
     }
+
     public function isItStaff(): bool
     {
         return $this->role === 'it_staff';
     }
+
     public function isTechnician(): bool
     {
         return $this->role === 'technician';
     }
+
     public function isEmployee(): bool
     {
         return $this->role === 'employee';
@@ -73,15 +77,15 @@ class User extends Authenticatable
 
     public static function getRoleLabel(string $role): string
     {
-        return match($role) {
-            'admin'      => 'Admin',
-            'it_staff'   => 'IT Staff',
+        return match ($role) {
+            'admin' => 'Admin',
+            'it_staff' => 'IT Staff',
             'technician' => 'Technician',
-            'helpdesk'   => 'Helpdesk',
-            'employee'   => 'Employee',
-            'manager'    => 'Manager',
-            'viewer'     => 'Viewer',
-            default      => ucfirst($role),
+            'helpdesk' => 'Helpdesk',
+            'employee' => 'Employee',
+            'manager' => 'Manager',
+            'viewer' => 'Viewer',
+            default => ucfirst($role),
         };
     }
 
@@ -169,6 +173,12 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function scopeForWorkspace(Builder $query, int $workspaceId): Builder
+    {
+        return $query->whereHas('workspaces', fn (Builder $workspaces): Builder => $workspaces->whereKey($workspaceId))
+            ->when(PlatformSetting::isSaas(), fn (Builder $users): Builder => $users->where('is_platform_admin', false));
+    }
+
     public function hasPermission(string $slug): bool
     {
         // Super Admin bypasses all checks
@@ -198,7 +208,7 @@ class User extends Authenticatable
 
         // Check role-based permissions
         return $this->roles()
-            ->whereHas('permissions', fn($q) => $q->where('slug', $slug))
+            ->whereHas('permissions', fn ($q) => $q->where('slug', $slug))
             ->exists();
     }
 
@@ -213,10 +223,11 @@ class User extends Authenticatable
                 return true;
             }
         }
+
         return false;
     }
 
-    public function getAllPermissions(): \Illuminate\Support\Collection
+    public function getAllPermissions(): Collection
     {
         if ($this->isSuperAdmin()) {
             return Permission::all();
@@ -246,10 +257,10 @@ class User extends Authenticatable
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'active'    => 'success',
-            'inactive'  => 'secondary',
+            'active' => 'success',
+            'inactive' => 'secondary',
             'suspended' => 'danger',
-            default     => 'secondary',
+            default => 'secondary',
         };
     }
 
@@ -261,14 +272,14 @@ class User extends Authenticatable
     public function getRoleBadgeAttribute(): string
     {
         return match ($this->role) {
-            'admin'      => 'primary',
-            'it_staff'   => 'info',
+            'admin' => 'primary',
+            'it_staff' => 'info',
             'technician' => 'warning',
-            'helpdesk'   => 'success',
-            'manager'    => 'dark',
-            'viewer'     => 'secondary',
-            'employee'   => 'light',
-            default      => 'secondary',
+            'helpdesk' => 'success',
+            'manager' => 'dark',
+            'viewer' => 'secondary',
+            'employee' => 'light',
+            default => 'secondary',
         };
     }
 }

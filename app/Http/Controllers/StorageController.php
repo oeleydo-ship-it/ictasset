@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -40,14 +39,25 @@ class StorageController extends Controller
             abort(404);
         }
 
-        $fullPath = storage_path('app/public/' . $path);
+        $publicRoot = realpath(storage_path('app/public'));
+        $fullPath = realpath(storage_path('app/public/'.$path));
 
-        if (! is_file($fullPath)) {
+        if (! $publicRoot || ! $fullPath || ! str_starts_with($fullPath, $publicRoot.DIRECTORY_SEPARATOR) || ! is_file($fullPath)) {
             abort(404);
         }
 
-        return response()->file($fullPath, [
+        $mimeType = mime_content_type($fullPath) ?: 'application/octet-stream';
+        $safeInlineImages = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+        $headers = [
             'Cache-Control' => 'public, max-age=86400',
-        ]);
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        if (! in_array($mimeType, $safeInlineImages, true)) {
+            $headers['Content-Disposition'] = 'attachment; filename="'.basename($fullPath).'"';
+        }
+
+        return response()->file($fullPath, $headers);
     }
 }

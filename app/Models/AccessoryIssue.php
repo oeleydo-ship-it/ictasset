@@ -27,10 +27,10 @@ class AccessoryIssue extends Model
     ];
 
     protected $casts = [
-        'issued_at'            => 'datetime',
-        'returned_at'          => 'datetime',
+        'issued_at' => 'datetime',
+        'returned_at' => 'datetime',
         'expected_return_date' => 'date',
-        'returned_quantity'    => 'integer',
+        'returned_quantity' => 'integer',
     ];
 
     public function accessory()
@@ -56,35 +56,38 @@ class AccessoryIssue extends Model
     public function getIssuedToAttribute(): ?Model
     {
         return match ($this->issued_to_type) {
-            'employee'   => Employee::find($this->issued_to_id),
+            'employee' => Employee::find($this->issued_to_id),
             'department' => Department::find($this->issued_to_id),
-            'location'   => Location::find($this->issued_to_id),
-            default      => null,
+            'location' => Location::find($this->issued_to_id),
+            default => null,
         };
     }
 
     public function getStatusColorAttribute(): string
     {
         return match ($this->status) {
-            'issued'             => 'primary',
-            'returned'           => 'success',
+            'issued' => 'primary',
+            'returned' => 'success',
             'partially_returned' => 'info',
-            'consumed'           => 'secondary',
-            'voided'             => 'dark',
-            'lost'               => 'danger',
-            'damaged'            => 'warning',
-            default              => 'secondary',
+            'consumed' => 'secondary',
+            'voided' => 'dark',
+            'lost' => 'danger',
+            'damaged' => 'warning',
+            default => 'secondary',
         };
     }
 
     public function getRemainingQuantityAttribute(): int
     {
         $returned = (int) ($this->returned_quantity ?? 0);
+
         return max(0, (int) $this->quantity - $returned);
     }
 
     public function getHasRemainingToReturnAttribute(): bool
     {
-        return $this->issue_type === 'returnable' && $this->remaining_quantity > 0;
+        return $this->issue_type === 'returnable'
+            && in_array($this->status, ['issued', 'partially_returned'], true)
+            && $this->remaining_quantity > 0;
     }
 }

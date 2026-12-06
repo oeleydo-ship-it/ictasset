@@ -12,7 +12,9 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('brands.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Brand</a>
+        @if(auth()->user()?->hasPermission('brands.create'))
+            <a href="{{ route('brands.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Brand</a>
+        @endif
     </div>
 
     {{-- Summary Cards --}}
@@ -89,7 +91,7 @@
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     @if($brand->logo)
-                                        <img src="{{ Storage::url($brand->logo) }}" alt="" class="rounded" style="width:28px;height:28px;object-fit:contain">
+                                        <img src="{{ Storage::disk('public')->url($brand->logo) }}" alt="" class="rounded" style="width:28px;height:28px;object-fit:contain">
                                     @endif
                                     <span class="fw-medium">{{ $brand->name }}</span>
                                 </div>
@@ -107,8 +109,12 @@
                             <td>
                                 <div class="action-btns">
                                     <a href="{{ route('brands.show', $brand) }}" class="btn btn-icon btn-outline-secondary btn-sm"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('brands.edit', $brand) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
-                                    <form method="POST" action="{{ route('brands.destroy', $brand) }}" class="d-inline" onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button></form>
+                                    @if(auth()->user()?->hasPermission('brands.edit'))
+                                        <a href="{{ route('brands.edit', $brand) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
+                                    @endif
+                                    @if(auth()->user()?->hasPermission('brands.delete'))
+                                        <form method="POST" action="{{ route('brands.destroy', $brand) }}" class="d-inline" onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button></form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

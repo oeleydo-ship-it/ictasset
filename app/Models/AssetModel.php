@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AssetModel extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $table = 'asset_models';
 
@@ -24,17 +25,18 @@ class AssetModel extends Model
     ];
 
     protected $casts = [
-        'is_active'                => 'boolean',
-        'end_of_life_date'         => 'date',
-        'default_warranty_months'  => 'integer',
-        'useful_life_years'        => 'integer',
+        'is_active' => 'boolean',
+        'end_of_life_date' => 'date',
+        'default_warranty_months' => 'integer',
+        'useful_life_years' => 'integer',
         'default_depreciation_rate' => 'decimal:2',
-        'release_year'             => 'integer',
+        'release_year' => 'integer',
     ];
 
     protected static function booted(): void
     {
         static::saving(function (AssetModel $model) {
+            $model->status ??= 'active';
             $model->is_active = $model->status === 'active';
         });
     }
@@ -97,11 +99,11 @@ class AssetModel extends Model
     public function getAssetDefaults(): array
     {
         return array_filter([
-            'brand_id'              => $this->brand_id,
-            'category_id'           => $this->category_id,
+            'brand_id' => $this->brand_id,
+            'category_id' => $this->category_id,
             'default_warranty_months' => $this->default_warranty_months,
-            'useful_life_years'     => $this->useful_life_years,
-            'depreciation_rate'     => $this->default_depreciation_rate,
+            'useful_life_years' => $this->useful_life_years,
+            'depreciation_rate' => $this->default_depreciation_rate,
             'specification_summary' => $this->specification_summary,
         ], fn ($v) => $v !== null && $v !== '');
     }

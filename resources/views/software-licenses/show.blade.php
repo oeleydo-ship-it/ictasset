@@ -13,11 +13,15 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('software-licenses.edit', $software_license) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
-            <form method="POST" action="{{ route('software-licenses.destroy', $software_license) }}" class="d-inline" onsubmit="return confirm('Delete this license?')">
-                @csrf @method('DELETE')
-                <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Delete</button>
-            </form>
+            @if(auth()->user()?->hasPermission('licenses.edit'))
+                <a href="{{ route('software-licenses.edit', $software_license) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @endif
+            @if(auth()->user()?->hasPermission('licenses.delete'))
+                <form method="POST" action="{{ route('software-licenses.destroy', $software_license) }}" class="d-inline" onsubmit="return confirm('Delete this license?')">
+                    @csrf @method('DELETE')
+                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            @endif
         </div>
     </div>
 
@@ -228,7 +232,9 @@
             <div class="card mb-3">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold"><i class="bi bi-key me-2 text-primary"></i>License Keys</span>
-                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addKeyModal"><i class="bi bi-plus-lg me-1"></i>Add Key</button>
+                    @if(auth()->user()?->hasPermission('licenses.keys'))
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addKeyModal"><i class="bi bi-plus-lg me-1"></i>Add Key</button>
+                    @endif
                 </div>
                 <div class="card-body p-0">
                     <div class="px-3 py-2 border-bottom bg-light small text-muted d-flex justify-content-between">
@@ -275,12 +281,18 @@
                                         <td>{{ $key->renewal_due_date?->format('M d, Y') ?? '-' }}</td>
                                         <td><span class="badge bg-{{ $key->status_badge }}">{{ ucfirst(str_replace('_', ' ', $key->status)) }}</span></td>
                                         <td class="text-end text-nowrap">
-                                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editKeyModal-{{ $key->id }}" title="Edit"><i class="bi bi-pencil"></i></button>
-                                            <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#renewKeyModal-{{ $key->id }}" title="Renew"><i class="bi bi-arrow-repeat"></i></button>
-                                            <form method="POST" action="{{ route('software-licenses.keys.destroy', [$software_license, $key]) }}" class="d-inline" onsubmit="return confirm('Remove this key?')">
-                                                @csrf @method('DELETE')
-                                                <button class="btn btn-outline-danger btn-sm" title="Delete"><i class="bi bi-trash"></i></button>
-                                            </form>
+                                            @if(auth()->user()?->hasPermission('licenses.keys'))
+                                                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editKeyModal-{{ $key->id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+                                            @endif
+                                            @if(auth()->user()?->hasPermission('licenses.renew'))
+                                                <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#renewKeyModal-{{ $key->id }}" title="Renew"><i class="bi bi-arrow-repeat"></i></button>
+                                            @endif
+                                            @if(auth()->user()?->hasPermission('licenses.keys'))
+                                                <form method="POST" action="{{ route('software-licenses.keys.destroy', [$software_license, $key]) }}" class="d-inline" onsubmit="return confirm('Remove this key?')">
+                                                    @csrf @method('DELETE')
+                                                    <button class="btn btn-outline-danger btn-sm" title="Delete"><i class="bi bi-trash"></i></button>
+                                                </form>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -300,7 +312,9 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold"><i class="bi bi-people me-2 text-primary"></i>Seat Assignments</span>
                     @if($software_license->usable_available_seats > 0)
-                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#assignSeatModal"><i class="bi bi-plus-lg me-1"></i>Assign Seat</button>
+                        @if(auth()->user()?->hasPermission('licenses.assign'))
+                            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#assignSeatModal"><i class="bi bi-plus-lg me-1"></i>Assign Seat</button>
+                        @endif
                     @else
                         <span class="badge bg-danger">No usable seats available</span>
                     @endif
@@ -328,7 +342,7 @@
                                         <td><small>{{ $assign->device_name ?? '-' }}</small></td>
                                         <td><span class="badge bg-{{ $assign->status_badge }}">{{ ucfirst($assign->status) }}</span></td>
                                         <td>
-                                            @if($assign->status === 'assigned')
+                                            @if($assign->status === 'assigned' && auth()->user()?->hasPermission('licenses.revoke'))
                                                 <form method="POST" action="{{ route('software-licenses.assignments.revoke', [$software_license, $assign]) }}" class="d-inline" onsubmit="return confirm('Revoke this assignment?')">
                                                     @csrf @method('PATCH')
                                                     <button class="btn btn-outline-warning btn-sm"><i class="bi bi-x-circle me-1"></i>Revoke</button>
@@ -351,7 +365,9 @@
             <div class="card mb-3">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold"><i class="bi bi-arrow-repeat me-2 text-primary"></i>Renewal History</span>
-                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#renewModal"><i class="bi bi-plus-lg me-1"></i>Record Renewal</button>
+                    @if(auth()->user()?->hasPermission('licenses.renew'))
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#renewModal"><i class="bi bi-plus-lg me-1"></i>Record Renewal</button>
+                    @endif
                 </div>
                 <div class="card-body p-0">
                     @if($software_license->renewals->count())
@@ -388,7 +404,9 @@
             <div class="card mb-3">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold"><i class="bi bi-clipboard-check me-2 text-primary"></i>Compliance Audits</span>
-                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#auditModal"><i class="bi bi-plus-lg me-1"></i>Record Audit</button>
+                    @if(auth()->user()?->hasPermission('licenses.audit'))
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#auditModal"><i class="bi bi-plus-lg me-1"></i>Record Audit</button>
+                    @endif
                 </div>
                 <div class="card-body p-0">
                     @if($software_license->audits->count())
@@ -467,7 +485,7 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Seats <span class="text-danger">*</span></label>
-                        <input type="number" name="seat_count" class="form-control" value="1" min="1" max="{{ $software_license->available_seats }}">
+                        <input type="number" name="seat_count" class="form-control" value="1" min="1" max="{{ max(1, $software_license->usable_available_seats) }}">
                     </div>
                     @if($software_license->keys->count())
                     <div class="col-md-6">
@@ -707,7 +725,13 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        renderTargets('');
+        targetSearch.closest('form')?.addEventListener('submit', function (event) {
+            if (!targetIdInput.value) {
+                event.preventDefault();
+                targetSearch.focus();
+                renderTargets(targetSearch.value);
+            }
+        });
     }
 });
 </script>

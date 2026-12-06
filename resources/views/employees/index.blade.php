@@ -127,7 +127,7 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <div style="width:36px;height:36px;background:linear-gradient(135deg,#4361ee,#6c83f5);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;flex-shrink:0;overflow:hidden;">
                                         @if($emp->photo)
-                                            <img src="{{ Storage::url($emp->photo) }}" style="width:36px;height:36px;object-fit:cover;" alt="{{ $emp->display_name }}">
+                                            <img src="{{ Storage::disk('public')->url($emp->photo) }}" style="width:36px;height:36px;object-fit:cover;" alt="{{ $emp->display_name }}">
                                         @else
                                             {{ strtoupper(substr($emp->display_name, 0, 1)) }}
                                         @endif

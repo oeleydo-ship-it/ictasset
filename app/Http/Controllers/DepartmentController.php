@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Location;
-use App\Models\AuditLog;
+use App\Support\WorkspaceRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -33,25 +34,31 @@ class DepartmentController extends Controller implements HasMiddleware
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('code', 'like', "%{$s}%")
-                  ->orWhere('email', 'like', "%{$s}%");
+                    ->orWhere('code', 'like', "%{$s}%")
+                    ->orWhere('email', 'like', "%{$s}%");
             });
         }
-        if ($request->filled('status'))      $query->where('status', $request->status);
-        if ($request->filled('location_id')) $query->where('location_id', $request->location_id);
-        if ($request->filled('manager_id'))  $query->where('manager_id', $request->manager_id);
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('location_id')) {
+            $query->where('location_id', $request->location_id);
+        }
+        if ($request->filled('manager_id')) {
+            $query->where('manager_id', $request->manager_id);
+        }
 
         $departments = $query->orderBy('name')->paginate(15)->withQueryString();
 
         $summary = [
-            'total'    => Department::count(),
-            'active'   => Department::where('status', 'active')->count(),
+            'total' => Department::count(),
+            'active' => Department::where('status', 'active')->count(),
             'inactive' => Department::where('status', 'inactive')->count(),
             'archived' => Department::where('status', 'archived')->count(),
         ];
 
         $locations = Location::with('parent')->orderBy('name')->get();
-        $managers  = Employee::where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $managers = Employee::where('status', 'active')->orderBy('name')->get(['id', 'name']);
 
         return view('departments.index', compact('departments', 'summary', 'locations', 'managers'));
     }
@@ -62,8 +69,8 @@ class DepartmentController extends Controller implements HasMiddleware
     {
         $department->load([
             'location', 'manager', 'createdBy', 'updatedBy',
-            'employees' => fn($q) => $q->where('status', 'active')->orderBy('name'),
-            'assets'    => fn($q) => $q->with(['category', 'brand'])->orderBy('name'),
+            'employees' => fn ($q) => $q->where('status', 'active')->orderBy('name'),
+            'assets' => fn ($q) => $q->with(['category', 'brand'])->orderBy('name'),
         ]);
 
         $department->loadCount(['employees', 'assets']);
@@ -77,6 +84,7 @@ class DepartmentController extends Controller implements HasMiddleware
     {
         $locations = Location::with('parent')->orderBy('name')->get(['id', 'name', 'building', 'floor', 'room', 'section', 'rack', 'shelf', 'bin', 'parent_id']);
         $employees = Employee::where('status', 'active')->orderBy('name')->get(['id', 'name']);
+
         return view('departments.create', compact('locations', 'employees'));
     }
 
@@ -97,6 +105,7 @@ class DepartmentController extends Controller implements HasMiddleware
     {
         $locations = Location::with('parent')->orderBy('name')->get(['id', 'name', 'building', 'floor', 'room', 'section', 'rack', 'shelf', 'bin', 'parent_id']);
         $employees = Employee::where('status', 'active')->orderBy('name')->get(['id', 'name']);
+
         return view('departments.edit', compact('department', 'locations', 'employees'));
     }
 
@@ -117,6 +126,7 @@ class DepartmentController extends Controller implements HasMiddleware
     {
         AuditLog::log('deleted', $department, "Department '{$department->name}' was deleted");
         $department->delete();
+
         return redirect()->route('departments.index')->with('success', 'Department deleted successfully.');
     }
 
@@ -124,22 +134,22 @@ class DepartmentController extends Controller implements HasMiddleware
 
     private function validateDepartment(Request $request, ?Department $department = null): array
     {
-        $uniqueCode = 'nullable|string|max:50|unique:departments,code' . ($department ? ',' . $department->id : '');
-        $uniqueEmail = 'nullable|email|max:255|unique:departments,email' . ($department ? ',' . $department->id : '');
+        $uniqueCode = ['nullable', 'string', 'max:50', WorkspaceRules::unique(Department::class, 'code', $department?->id)];
+        $uniqueEmail = ['nullable', 'email', 'max:255', WorkspaceRules::unique(Department::class, 'email', $department?->id)];
 
         return $request->validate([
-            'name'         => 'required|string|max:255',
-            'code'         => $uniqueCode,
-            'description'  => 'nullable|string|max:1000',
-            'location_id'  => 'nullable|exists:locations,id',
-            'manager_id'   => 'nullable|exists:employees,id',
-            'phone'        => 'nullable|string|max:50',
-            'email'        => $uniqueEmail,
-            'extension'    => 'nullable|string|max:20',
-            'cost_center'  => 'nullable|string|max:100',
-            'budget_code'  => 'nullable|string|max:100',
-            'status'       => 'required|in:' . implode(',', Department::STATUSES),
-            'notes'        => 'nullable|string|max:2000',
+            'name' => 'required|string|max:255',
+            'code' => $uniqueCode,
+            'description' => 'nullable|string|max:1000',
+            'location_id' => ['nullable', WorkspaceRules::exists(Location::class)],
+            'manager_id' => ['nullable', WorkspaceRules::exists(Employee::class)],
+            'phone' => 'nullable|string|max:50',
+            'email' => $uniqueEmail,
+            'extension' => 'nullable|string|max:20',
+            'cost_center' => 'nullable|string|max:100',
+            'budget_code' => 'nullable|string|max:100',
+            'status' => 'required|in:'.implode(',', Department::STATUSES),
+            'notes' => 'nullable|string|max:2000',
         ]);
     }
 }

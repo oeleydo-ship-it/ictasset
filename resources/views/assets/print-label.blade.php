@@ -80,7 +80,7 @@
 
         @if(($labelSettings['show_qr'] ?? true))
             <div class="qr">
-                {!! QrCode::size(120)->generate(url('/assets/' . $asset->id)) !!}
+                {!! QrCode::size(120)->generate(route('assets.show', $asset)) !!}
             </div>
         @endif
     </div>

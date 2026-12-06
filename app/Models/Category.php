@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Category extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'workspace_id',
@@ -51,11 +52,13 @@ class Category extends Model
     ];
 
     public const TYPES = ['asset', 'accessory', 'consumable', 'component', 'software'];
+
     public const STATUSES = ['active', 'inactive', 'archived'];
 
     protected static function booted(): void
     {
         static::saving(function (Category $category) {
+            $category->status ??= 'active';
             $category->is_active = $category->status === 'active';
         });
     }
@@ -127,19 +130,24 @@ class Category extends Model
 
     public function getFullNameAttribute(): string
     {
-        if (!$this->parent) {
+        if (! $this->parent) {
             return $this->name;
         }
 
-        return $this->parent->name . ' / ' . $this->name;
+        return $this->parent->name.' / '.$this->name;
     }
 
-    public function inheritedDefaults(): array
+    public function inheritedDefaults(array $visited = []): array
     {
+        if ($this->id && in_array($this->id, $visited, true)) {
+            return [];
+        }
+
         $defaults = [];
 
         if ($this->parent) {
-            $defaults = $this->parent->inheritedDefaults();
+            $nextVisited = $this->id ? [...$visited, $this->id] : $visited;
+            $defaults = $this->parent->inheritedDefaults($nextVisited);
         }
 
         foreach ([

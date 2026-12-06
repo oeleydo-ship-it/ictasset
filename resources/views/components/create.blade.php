@@ -263,14 +263,14 @@
                                 <label class="form-label">Image</label>
                                 <input type="file" name="image" class="form-control" accept="image/*">
                                 @if(isset($component) && $component->image)
-                                    <div class="mt-2"><img src="{{ asset('storage/' . $component->image) }}" alt="" class="img-thumbnail" style="max-height:100px;"></div>
+                                    <div class="mt-2"><img src="{{ Storage::disk('public')->url($component->image) }}" alt="" class="img-thumbnail" style="max-height:100px;"></div>
                                 @endif
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Attachment</label>
                                 <input type="file" name="attachment" class="form-control">
                                 @if(isset($component) && $component->attachment)
-                                    <div class="form-text">Current: <a href="{{ asset('storage/' . $component->attachment) }}" target="_blank">View file</a></div>
+                                    <div class="form-text">Current: <a href="{{ Storage::disk('public')->url($component->attachment) }}" target="_blank">View file</a></div>
                                 @endif
                             </div>
                             <div class="col-12">

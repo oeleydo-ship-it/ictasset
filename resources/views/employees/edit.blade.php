@@ -97,7 +97,7 @@
                     <input type="file" name="photo" class="form-control @error('photo') is-invalid @enderror" accept="image/*">
                     @error('photo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     @if($e->photo)
-                        <div class="mt-2"><img src="{{ Storage::url($e->photo) }}" alt="{{ $e->display_name }}" class="rounded-circle" style="width:44px;height:44px;object-fit:cover;"></div>
+                        <div class="mt-2"><img src="{{ Storage::disk('public')->url($e->photo) }}" alt="{{ $e->display_name }}" class="rounded-circle" style="width:44px;height:44px;object-fit:cover;"></div>
                     @endif
                     <small class="text-muted">Optional profile photo.</small>
                 </div>
@@ -265,6 +265,7 @@
     </div>
 
     {{-- Login Account --}}
+    @if(auth()->user()->isAdmin() || auth()->user()->isSuperAdmin() || auth()->user()->hasRole('admin'))
     <div class="card mb-3">
         <div class="card-header"><i class="bi bi-key me-2"></i>Login Account</div>
         <div class="card-body">
@@ -320,6 +321,8 @@
             @endif
         </div>
     </div>
+
+    @endif
 
     <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Update Employee</button>

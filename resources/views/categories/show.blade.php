@@ -14,7 +14,9 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('categories.edit', $category) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @if(auth()->user()?->hasPermission('categories.edit'))
+                <a href="{{ route('categories.edit', $category) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @endif
             <a href="{{ route('categories.index') }}" class="btn btn-light btn-sm">Back</a>
         </div>
     </div>

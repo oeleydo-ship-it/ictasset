@@ -21,7 +21,7 @@
             <div class="login-header text-center">
                 <div class="login-icon">
                     @if(\App\Models\Setting::get('app_logo'))
-                        <img src="{{ Storage::url(\App\Models\Setting::get('app_logo')) }}" alt="Logo" style="max-height:40px;max-width:40px;">
+                        <img src="{{ Storage::disk('public')->url(\App\Models\Setting::get('app_logo')) }}" alt="Logo" style="max-height:40px;max-width:40px;">
                     @else
                         <i class="bi bi-shield-lock"></i>
                     @endif

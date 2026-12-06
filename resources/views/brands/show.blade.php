@@ -14,7 +14,9 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('brands.edit', $brand) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @if(auth()->user()?->hasPermission('brands.edit'))
+                <a href="{{ route('brands.edit', $brand) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @endif
             <a href="{{ route('brands.index') }}" class="btn btn-light btn-sm">Back</a>
         </div>
     </div>
@@ -38,7 +40,7 @@
                             <span class="text-muted d-block">Name</span>
                             <div class="d-flex align-items-center gap-2">
                                 @if($brand->logo)
-                                    <img src="{{ Storage::url($brand->logo) }}" alt="" style="max-height:32px" class="rounded">
+                                    <img src="{{ Storage::disk('public')->url($brand->logo) }}" alt="" style="max-height:32px" class="rounded">
                                 @endif
                                 <span>{{ $brand->name }}</span>
                             </div>

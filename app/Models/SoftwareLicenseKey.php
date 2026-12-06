@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -28,16 +29,16 @@ class SoftwareLicenseKey extends Model
     ];
 
     protected $casts = [
-        'expiry_date'          => 'date',
-        'activation_date'      => 'date',
-        'renewal_due_date'     => 'date',
-        'last_checked_at'      => 'datetime',
-        'is_primary'           => 'boolean',
+        'expiry_date' => 'date',
+        'activation_date' => 'date',
+        'renewal_due_date' => 'date',
+        'last_checked_at' => 'datetime',
+        'is_primary' => 'boolean',
         'is_overridden_expiry' => 'boolean',
-        'auto_renew'           => 'boolean',
-        'seat_count'           => 'integer',
-        'used_count'           => 'integer',
-        'grace_period_days'    => 'integer',
+        'auto_renew' => 'boolean',
+        'seat_count' => 'integer',
+        'used_count' => 'integer',
+        'grace_period_days' => 'integer',
     ];
 
     public function softwareLicense()
@@ -61,7 +62,8 @@ class SoftwareLicenseKey extends Model
         if (strlen($key) <= 8) {
             return str_repeat('•', strlen($key));
         }
-        return substr($key, 0, 4) . str_repeat('•', strlen($key) - 8) . substr($key, -4);
+
+        return substr($key, 0, 4).str_repeat('•', strlen($key) - 8).substr($key, -4);
     }
 
     public function getAvailableSeatsAttribute(): int
@@ -74,13 +76,17 @@ class SoftwareLicenseKey extends Model
         if (in_array($this->status, ['expired', 'suspended', 'inactive'])) {
             return 0;
         }
+
         return $this->available_seats;
     }
 
     public function getDaysUntilExpiryAttribute(): ?int
     {
-        if (!$this->expiry_date) return null;
-        return (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($this->expiry_date)->startOfDay(), false);
+        if (! $this->expiry_date) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays(Carbon::parse($this->expiry_date)->startOfDay(), false);
     }
 
     public function getEffectiveGraceDaysAttribute(): int
@@ -90,14 +96,20 @@ class SoftwareLicenseKey extends Model
 
     public function getIsExpiredAttribute(): bool
     {
-        if (!$this->expiry_date) return false;
-        $effective = \Carbon\Carbon::parse($this->expiry_date)->addDays($this->effective_grace_days);
+        if (! $this->expiry_date) {
+            return false;
+        }
+        $effective = Carbon::parse($this->expiry_date)->addDays($this->effective_grace_days);
+
         return now()->greaterThan($effective);
     }
 
     public function getIsExpiringSoonAttribute(): bool
     {
-        if (!$this->expiry_date || $this->is_expired) return false;
+        if (! $this->expiry_date || $this->is_expired) {
+            return false;
+        }
+
         return $this->days_until_expiry !== null && $this->days_until_expiry <= 90;
     }
 
@@ -108,28 +120,33 @@ class SoftwareLicenseKey extends Model
 
     public function getExpiryLabelAttribute(): string
     {
-        if ($this->is_perpetual) return 'Perpetual';
+        if ($this->is_perpetual) {
+            return 'Perpetual';
+        }
         if ($this->is_expired) {
-            $graceDays = $this->effective_grace_days;
-            if ($graceDays > 0 && $this->expiry_date && now()->lte(\Carbon\Carbon::parse($this->expiry_date)->addDays($graceDays))) {
-                return 'In Grace Period';
-            }
             return 'Expired';
         }
-        if ($this->is_expiring_soon) return 'Expiring Soon';
+        $graceDays = $this->effective_grace_days;
+        if ($graceDays > 0 && $this->expiry_date && now()->greaterThan(Carbon::parse($this->expiry_date)) && now()->lte(Carbon::parse($this->expiry_date)->addDays($graceDays))) {
+            return 'In Grace Period';
+        }
+        if ($this->is_expiring_soon) {
+            return 'Expiring Soon';
+        }
+
         return 'Active';
     }
 
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'active'        => 'success',
+            'active' => 'success',
             'expiring_soon' => 'warning',
-            'expired'       => 'danger',
-            'suspended'     => 'purple',
-            'inactive'      => 'secondary',
-            'revoked'       => 'warning',
-            default         => 'secondary',
+            'expired' => 'danger',
+            'suspended' => 'secondary',
+            'inactive' => 'secondary',
+            'revoked' => 'warning',
+            default => 'secondary',
         };
     }
 }

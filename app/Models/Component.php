@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Component extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'workspace_id',
@@ -23,12 +25,12 @@ class Component extends Model
     ];
 
     protected $casts = [
-        'unit_price'      => 'decimal:2',
-        'purchase_date'   => 'date',
+        'unit_price' => 'decimal:2',
+        'purchase_date' => 'date',
         'warranty_expiry' => 'date',
     ];
 
-    // ─── Relationships ─────────────────────────────────────────────
+    // â”€â”€â”€ Relationships â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public function category()
     {
@@ -75,7 +77,7 @@ class Component extends Model
         return $this->hasMany(ComponentStockMovement::class)->latest();
     }
 
-    // ─── Accessors ─────────────────────────────────────────────────
+    // â”€â”€â”€ Accessors â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public function getIsSerializedAttribute(): bool
     {
@@ -90,6 +92,7 @@ class Component extends Model
         if ((int) $this->available_quantity <= (int) $this->min_stock_level) {
             return 'low_stock';
         }
+
         return 'in_stock';
     }
 
@@ -97,8 +100,8 @@ class Component extends Model
     {
         return match ($this->stock_status) {
             'out_of_stock' => 'Out of Stock',
-            'low_stock'    => 'Low Stock',
-            default        => 'In Stock',
+            'low_stock' => 'Low Stock',
+            default => 'In Stock',
         };
     }
 
@@ -106,8 +109,8 @@ class Component extends Model
     {
         return match ($this->stock_status) {
             'out_of_stock' => 'danger',
-            'low_stock'    => 'warning',
-            default        => 'success',
+            'low_stock' => 'warning',
+            default => 'success',
         };
     }
 }

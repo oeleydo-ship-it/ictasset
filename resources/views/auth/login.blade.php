@@ -5,6 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - ICT Asset Management</title>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('ictasset_theme') === 'dark') {
+                    document.documentElement.setAttribute('data-bs-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .login-input-group {
@@ -96,6 +105,40 @@
             font-size: 14px;
             margin-left: 6px;
         }
+
+        [data-bs-theme="dark"] body,
+        [data-bs-theme="dark"] .login-page {
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+
+        [data-bs-theme="dark"] .login-card {
+            background-color: #1e293b;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+
+        [data-bs-theme="dark"] .login-header h4 {
+            color: #f8fafc !important;
+        }
+
+        [data-bs-theme="dark"] .form-label,
+        [data-bs-theme="dark"] .remember-checkbox .form-check-label {
+            color: #cbd5e1;
+        }
+
+        [data-bs-theme="dark"] .login-input-group {
+            background-color: #0f172a;
+            border-color: #334155;
+        }
+
+        [data-bs-theme="dark"] .login-input-group:focus-within {
+            background-color: #0f172a;
+        }
+
+        [data-bs-theme="dark"] .login-input-group .form-control {
+            color: #f8fafc;
+        }
     </style>
 </head>
 
@@ -105,7 +148,7 @@
             <div class="login-header text-center">
                 <div class="login-icon">
                     @if(\App\Models\Setting::get('app_logo'))
-                        <img src="{{ Storage::url(\App\Models\Setting::get('app_logo')) }}" alt="Logo"
+                        <img src="{{ Storage::disk('public')->url(\App\Models\Setting::get('app_logo')) }}" alt="Logo"
                             style="max-height: 40px; max-width: 40px;">
                     @else
                         <i class="bi bi-device-ssd"></i>
@@ -140,8 +183,11 @@
                     <label class="form-label">Password</label>
                     <div class="login-input-group">
                         <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
-                        <input type="password" name="password" class="form-control" placeholder="Enter your password"
+                        <input type="password" name="password" id="loginPasswordInput" class="form-control" placeholder="Enter your password"
                             required>
+                        <button type="button" class="btn btn-link text-muted pe-3 text-decoration-none" id="toggleLoginPassword" aria-label="Toggle password visibility" tabindex="-1">
+                            <i class="bi bi-eye" id="toggleLoginPasswordIcon"></i>
+                        </button>
                     </div>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -164,6 +210,19 @@
             @endif
         </div>
     </div>
+    <script>
+        (function () {
+            const btn = document.getElementById('toggleLoginPassword');
+            const input = document.getElementById('loginPasswordInput');
+            const icon = document.getElementById('toggleLoginPasswordIcon');
+            if (!btn || !input || !icon) return;
+            btn.addEventListener('click', function () {
+                const isPassword = input.type === 'password';
+                input.type = isPassword ? 'text' : 'password';
+                icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
+        })();
+    </script>
 </body>
 
 </html>

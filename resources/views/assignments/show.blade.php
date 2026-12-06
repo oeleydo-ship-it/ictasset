@@ -13,7 +13,13 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            @if(in_array($assignment->status, ['assigned', 'deployed']))
+            <a href="{{ route('assignments.receipt', $assignment) }}" class="btn btn-outline-primary btn-sm" target="_blank">
+                <i class="bi bi-file-earmark-pdf me-1"></i>Handover Receipt (PDF)
+            </a>
+            <a href="{{ route('assignments.receipt', ['assignment' => $assignment, 'download' => 1]) }}" class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-download me-1"></i>Download PDF
+            </a>
+            @if(in_array($assignment->status, ['assigned', 'deployed']) && auth()->user()?->hasPermission('assignments.return'))
                 <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#returnModal"><i class="bi bi-box-arrow-in-left me-1"></i>Return</button>
             @endif
             <a href="{{ route('assignments.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
@@ -26,20 +32,28 @@
             <div class="detail-card">
                 <h6 class="fw-semibold mb-3"><i class="bi bi-box-seam me-2 text-primary"></i>Asset Information</h6>
                 <div class="detail-row"><span class="detail-label">Asset</span><span class="detail-value">
-                    <a href="{{ route('assets.show', $assignment->asset) }}">{{ $assignment->asset->name }}</a>
+                    @if($assignment->asset && !$assignment->asset->trashed())
+                        <a href="{{ route('assets.show', $assignment->asset) }}">{{ $assignment->asset->name }}</a>
+                    @else
+                        <span class="text-muted">{{ $assignment->asset?->name ?? 'Deleted Asset' }}</span>
+                    @endif
                 </span></div>
-                <div class="detail-row"><span class="detail-label">Asset Code</span><span class="detail-value"><code>{{ $assignment->asset->asset_code }}</code></span></div>
-                @if($assignment->asset->category)
+                <div class="detail-row"><span class="detail-label">Asset Code</span><span class="detail-value"><code>{{ $assignment->asset?->asset_code ?? '-' }}</code></span></div>
+                @if($assignment->asset?->category)
                     <div class="detail-row"><span class="detail-label">Category</span><span class="detail-value">{{ $assignment->asset->category->name }}</span></div>
                 @endif
-                @if($assignment->asset->brand)
+                @if($assignment->asset?->brand)
                     <div class="detail-row"><span class="detail-label">Brand</span><span class="detail-value">{{ $assignment->asset->brand->name }}</span></div>
                 @endif
-                @if($assignment->asset->serial_number)
+                @if($assignment->asset?->serial_number)
                     <div class="detail-row"><span class="detail-label">Serial Number</span><span class="detail-value"><code>{{ $assignment->asset->serial_number }}</code></span></div>
                 @endif
                 <div class="detail-row"><span class="detail-label">Asset Status</span><span class="detail-value">
-                    <span class="badge bg-{{ $assignment->asset->status_badge }}">{{ ucfirst($assignment->asset->status) }}</span>
+                    @if($assignment->asset)
+                        <span class="badge bg-{{ $assignment->asset->status_badge }}">{{ ucfirst($assignment->asset->status) }}</span>
+                    @else
+                        <span class="badge bg-secondary">Deleted</span>
+                    @endif
                 </span></div>
             </div>
         </div>
@@ -121,7 +135,7 @@
                     @csrf @method('PATCH')
                     <div class="modal-body">
                         <div class="alert alert-info py-2 mb-3">
-                            <strong>{{ $assignment->asset->asset_code }}</strong> — {{ $assignment->asset->name }}<br>
+                            <strong>{{ $assignment->asset?->asset_code ?? '-' }}</strong> — {{ $assignment->asset?->name ?? 'Deleted Asset' }}<br>
                             <small>{{ ucfirst($assignment->assignment_type) }}: {{ $assignment->assigned_to_name }} · Since {{ $assignment->assigned_date->format('M d, Y') }}</small>
                         </div>
                         <div class="mb-3">

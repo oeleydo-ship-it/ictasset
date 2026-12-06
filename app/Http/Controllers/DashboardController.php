@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Accessory;
 use App\Models\Asset;
+use App\Models\AuditLog;
+use App\Models\Component;
+use App\Models\Consumable;
 use App\Models\Employee;
-use App\Models\Assignment;
+use App\Models\ItemRequest;
 use App\Models\MaintenanceRecord;
 use App\Models\SoftwareLicense;
-use App\Models\Accessory;
-use App\Models\Consumable;
-use App\Models\AuditLog;
-use App\Models\ItemRequest;
-use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
@@ -24,13 +23,19 @@ class DashboardController extends Controller
             return redirect()->route('my-assets');
         }
 
+        // Assets by status for chart & stats (single grouped query)
+        $assetsByStatus = Asset::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status');
+
         $stats = [
-            'total_assets' => Asset::count(),
-            'assigned_assets' => Asset::where('status', 'assigned')->count(),
-            'available_assets' => Asset::where('status', 'available')->count(),
-            'maintenance_assets' => Asset::where('status', 'maintenance')->count(),
-            'disposed_assets' => Asset::where('status', 'disposed')->count(),
+            'total_assets' => (int) $assetsByStatus->sum(),
+            'assigned_assets' => (int) ($assetsByStatus['assigned'] ?? 0),
+            'available_assets' => (int) ($assetsByStatus['available'] ?? 0),
+            'maintenance_assets' => (int) (($assetsByStatus['maintenance'] ?? 0) + ($assetsByStatus['in_repair'] ?? 0)),
+            'disposed_assets' => (int) ($assetsByStatus['disposed'] ?? 0),
             'total_employees' => Employee::where('status', 'active')->count(),
+            'total_asset_value' => (float) Asset::sum('purchase_cost'),
         ];
 
         // Low stock accessories
@@ -43,8 +48,22 @@ class DashboardController extends Controller
             ->whereColumn('available_quantity', '<=', 'min_stock_level')
             ->get();
 
-        // Recent activity
-        $recentActivity = AuditLog::with('user')->latest()->take(10)->get();
+        // Low stock components
+        $lowStockComponents = Component::with('category')
+            ->whereColumn('available_quantity', '<=', 'min_stock_level')
+            ->get();
+
+        // Overdue maintenance
+        $overdueMaintenance = MaintenanceRecord::with('asset')
+            ->overdue()
+            ->orderBy('due_date')
+            ->take(5)
+            ->get();
+
+        // Recent activity (gated by admin or audit-logs.view permission)
+        $recentActivity = ($user->isAdmin() || $user->hasPermission('audit-logs.view'))
+            ? AuditLog::with('user')->latest()->take(10)->get()
+            : collect();
 
         // Upcoming warranty expirations (next 60 days)
         $warrantyExpiring = Asset::whereNotNull('warranty_end')
@@ -62,11 +81,6 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        // Assets by status for chart
-        $assetsByStatus = Asset::selectRaw('status, count(*) as count')
-            ->groupBy('status')
-            ->pluck('count', 'status');
-
         // Assets by category for chart
         $assetsByCategory = Asset::join('categories', 'assets.category_id', '=', 'categories.id')
             ->selectRaw('categories.name, count(*) as count')
@@ -75,16 +89,21 @@ class DashboardController extends Controller
 
         // Request stats
         $requestStats = [
-            'pending'   => ItemRequest::pending()->count(),
-            'approved'  => ItemRequest::whereIn('status', ['approved', 'partially_approved'])->count(),
-            'fulfilled' => ItemRequest::where('status', 'fulfilled')->whereMonth('fulfilled_at', now()->month)->count(),
-            'urgent'    => ItemRequest::where('priority', 'urgent')->open()->count(),
+            'pending' => ItemRequest::pending()->count(),
+            'approved' => ItemRequest::whereIn('status', ['approved', 'partially_approved'])->count(),
+            'fulfilled' => ItemRequest::where('status', 'fulfilled')
+                ->whereYear('fulfilled_at', now()->year)
+                ->whereMonth('fulfilled_at', now()->month)
+                ->count(),
+            'urgent' => ItemRequest::where('priority', 'urgent')->open()->count(),
         ];
 
         return view('dashboard', compact(
             'stats',
             'lowStockItems',
             'lowStockConsumables',
+            'lowStockComponents',
+            'overdueMaintenance',
             'recentActivity',
             'warrantyExpiring',
             'licenseExpiring',

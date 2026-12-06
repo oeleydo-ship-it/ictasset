@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -30,6 +31,14 @@ class Workspace extends Model
         'trial_ends_at',
         'max_users',
         'max_assets',
+        'max_employees',
+        'max_locations',
+        'max_licenses',
+        'max_accessories',
+        'max_consumables',
+        'max_components',
+        'max_storage_mb',
+        'feature_overrides',
         'owner_id',
         'notes',
     ];
@@ -38,6 +47,7 @@ class Workspace extends Model
     {
         return [
             'trial_ends_at' => 'datetime',
+            'feature_overrides' => 'array',
         ];
     }
 
@@ -72,9 +82,26 @@ class Workspace extends Model
         return $this->hasMany(Invoice::class);
     }
 
-    public function activeSubscription(): BelongsTo
+    public function invitations(): HasMany
     {
-        return $this->belongsTo(Subscription::class);
+        return $this->hasMany(WorkspaceInvitation::class);
+    }
+
+    public function couponRedemptions(): HasMany
+    {
+        return $this->hasMany(CouponRedemption::class);
+    }
+
+    public function activePlan(): ?Plan
+    {
+        return $this->currentSubscription()?->plan;
+    }
+
+    public function activeSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)
+            ->whereIn('status', ['trialing', 'active', 'past_due'])
+            ->latestOfMany();
     }
 
     public function currentSubscription(): ?Subscription

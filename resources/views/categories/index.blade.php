@@ -12,8 +12,10 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('categories.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add
-            Category</a>
+        @if(auth()->user()?->hasPermission('categories.create'))
+            <a href="{{ route('categories.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add
+                Category</a>
+        @endif
     </div>
 
     <div class="card mb-3">
@@ -98,12 +100,16 @@
                                 <div class="action-btns">
                                     <a href="{{ route('categories.show', $category) }}"
                                         class="btn btn-icon btn-outline-secondary btn-sm"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('categories.edit', $category) }}"
-                                        class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
-                                    <form method="POST" action="{{ route('categories.destroy', $category) }}" class="d-inline"
-                                        onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button
-                                            class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
-                                    </form>
+                                    @if(auth()->user()?->hasPermission('categories.edit'))
+                                        <a href="{{ route('categories.edit', $category) }}"
+                                            class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
+                                    @endif
+                                    @if(auth()->user()?->hasPermission('categories.delete'))
+                                        <form method="POST" action="{{ route('categories.destroy', $category) }}" class="d-inline"
+                                            onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button
+                                                class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

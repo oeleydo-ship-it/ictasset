@@ -22,7 +22,7 @@
                     <li><a class="dropdown-item" href="{{ route('components.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            @if(auth()->user()->hasPermission('components.create'))
+            @if(auth()->user()?->hasPermission('components.create'))
                 <a href="{{ route('components.create') }}" class="btn btn-primary btn-sm">
                     <i class="bi bi-plus-lg me-1"></i>Add Component
                 </a>
@@ -160,10 +160,17 @@
                             <td class="text-end">
                                 <div class="btn-group">
                                     <a href="{{ route('components.show', $comp) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                                    @if(auth()->user()->hasPermission('components.edit'))
+                                    @if(auth()->user()?->hasPermission('components.edit'))
                                         <a href="{{ route('components.edit', $comp) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
                                     @endif
                                     <a href="{{ route('components.history', $comp) }}" class="btn btn-sm btn-outline-dark" title="History"><i class="bi bi-clock-history"></i></a>
+                                    @if(auth()->user()?->hasPermission('components.delete') && $comp->installed_quantity === 0)
+                                        <form action="{{ route('components.destroy', $comp) }}" method="POST" class="d-inline"
+                                            onsubmit="return confirm('Delete this component? This cannot be undone.');">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

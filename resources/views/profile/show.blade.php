@@ -22,7 +22,7 @@
                 <div class="card-body text-center pt-4">
                     <div class="mb-3 position-relative d-inline-block">
                         @if($user->avatar)
-                            <img src="{{ Storage::url($user->avatar) }}" class="rounded-circle" style="width:90px;height:90px;object-fit:cover;">
+                            <img src="{{ Storage::disk('public')->url($user->avatar) }}" class="rounded-circle" style="width:90px;height:90px;object-fit:cover;">
                         @else
                             <div style="width:90px;height:90px;background:linear-gradient(135deg,#4361ee,#6c83f5);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:32px;">
                                 {{ strtoupper(substr($user->name, 0, 1)) }}

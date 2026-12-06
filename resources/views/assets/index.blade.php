@@ -24,7 +24,12 @@
                     <li><a class="dropdown-item" href="{{ route('assets.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            <a href="{{ route('assets.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Asset</a>
+            @if(auth()->user()?->hasPermission('assets.view'))
+                <a href="{{ route('assets.scan') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-qr-code-scan me-1"></i>Scan</a>
+            @endif
+            @if(auth()->user()?->hasPermission('assets.create'))
+                <a href="{{ route('assets.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Asset</a>
+            @endif
         </div>
     </div>
 
@@ -128,6 +133,51 @@
         </div>
     </div>
 
+    {{-- Bulk Actions Toolbar --}}
+    <div class="card mb-3 d-none border-primary" id="bulkActionsBar">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 justify-content-between">
+            <div class="fw-semibold small">
+                <span id="selectedAssetsCount">0</span> asset(s) selected
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if(auth()->user()->hasPermission('assets.edit'))
+                    <form method="POST" action="{{ route('assets.bulk-action') }}" id="bulkStatusForm" class="d-flex align-items-center gap-1">
+                        @csrf
+                        <input type="hidden" name="action" value="update_status">
+                        <div class="bulk-asset-ids"></div>
+                        <select name="status" class="form-select form-select-sm" required style="width:auto;">
+                            <option value="">Set status...</option>
+                            @foreach(['draft','in_stock','available','reserved','maintenance','in_repair','retired','disposed','lost','stolen'] as $bulkStatus)
+                                <option value="{{ $bulkStatus }}">{{ \App\Models\Asset::statusLabel($bulkStatus) }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-primary">Apply Status</button>
+                    </form>
+
+                    <form method="POST" action="{{ route('assets.bulk-action') }}" id="bulkTransferForm" class="d-flex align-items-center gap-1">
+                        @csrf
+                        <input type="hidden" name="action" value="transfer_location">
+                        <div class="bulk-asset-ids"></div>
+                        <select name="location_id" class="form-select form-select-sm" required style="width:auto;">
+                            <option value="">Move to location...</option>
+                            @foreach($locations as $loc)
+                                <option value="{{ $loc->id }}">{{ $loc->full_location ?? $loc->name }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Move</button>
+                    </form>
+                @endif
+
+                <form method="GET" action="{{ route('assets.bulk-print-labels') }}" target="_blank" id="bulkPrintForm" class="d-inline">
+                    <div class="bulk-asset-ids"></div>
+                    <button type="submit" class="btn btn-sm btn-outline-dark">
+                        <i class="bi bi-printer me-1"></i>Print Labels
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     {{-- Assets Table --}}
     <div class="table-container">
         <div class="table-header">
@@ -137,6 +187,9 @@
             <table class="table">
                 <thead>
                     <tr>
+                        <th style="width: 36px;">
+                            <input type="checkbox" class="form-check-input" id="selectAllAssets" title="Select all">
+                        </th>
                         <th>Asset Code</th>
                         <th>Name</th>
                         <th>Category</th>
@@ -151,6 +204,9 @@
                 <tbody>
                     @forelse($assets as $asset)
                         <tr>
+                            <td>
+                                <input type="checkbox" class="form-check-input asset-checkbox" value="{{ $asset->id }}">
+                            </td>
                             <td><code class="text-nowrap">{{ $asset->asset_code }}</code></td>
                             <td>
                                 <a href="{{ route('assets.show', $asset) }}" class="text-decoration-none fw-medium">{{ $asset->name }}</a>
@@ -194,7 +250,9 @@
                             <td class="text-end">
                                 <div class="btn-group">
                                     <a href="{{ route('assets.show', $asset) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('assets.edit', $asset) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    @if(auth()->user()?->hasPermission('assets.edit'))
+                                        <a href="{{ route('assets.edit', $asset) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    @endif
                                     <a href="{{ route('assets.print-label', $asset) }}" class="btn btn-sm btn-outline-dark" title="Print Label" target="_blank"><i class="bi bi-printer"></i></a>
                                     @if(auth()->user()->hasPermission('assets.delete') && !in_array($asset->status, ['assigned','deployed','maintenance','in_repair']))
                                         <button type="button" class="btn btn-sm btn-outline-danger" title="Delete"
@@ -207,7 +265,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center py-5 text-muted">
+                            <td colspan="10" class="text-center py-5 text-muted">
                                 <i class="bi bi-box-seam fs-3 d-block mb-2"></i>No assets found.
                                 @if(request()->hasAny(['search','status','category_id','department_id','location_id','condition']))
                                     <a href="{{ route('assets.index') }}" class="ms-1">Clear filters</a>
@@ -254,3 +312,43 @@
     @endif
 
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const selectAll = document.getElementById('selectAllAssets');
+            const checkboxes = Array.from(document.querySelectorAll('.asset-checkbox'));
+            const bulkBar = document.getElementById('bulkActionsBar');
+            const countEl = document.getElementById('selectedAssetsCount');
+
+            function syncSelection() {
+                const selectedIds = checkboxes.filter(cb => cb.checked).map(cb => cb.value);
+                if (countEl) countEl.textContent = selectedIds.length;
+                if (bulkBar) bulkBar.classList.toggle('d-none', selectedIds.length === 0);
+
+                document.querySelectorAll('.bulk-asset-ids').forEach(container => {
+                    container.innerHTML = '';
+                    selectedIds.forEach(id => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'asset_ids[]';
+                        input.value = id;
+                        container.appendChild(input);
+                    });
+                });
+
+                if (selectAll && checkboxes.length) {
+                    selectAll.checked = selectedIds.length === checkboxes.length;
+                    selectAll.indeterminate = selectedIds.length > 0 && selectedIds.length < checkboxes.length;
+                }
+            }
+
+            selectAll?.addEventListener('change', function () {
+                checkboxes.forEach(cb => cb.checked = selectAll.checked);
+                syncSelection();
+            });
+
+            checkboxes.forEach(cb => cb.addEventListener('change', syncSelection));
+        });
+    </script>
+@endpush

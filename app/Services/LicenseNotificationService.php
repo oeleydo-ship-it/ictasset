@@ -2,12 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Notification;
 use App\Models\SoftwareLicense;
 use App\Models\SoftwareLicenseKey;
-use App\Models\Notification;
-use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class LicenseNotificationService
 {
@@ -35,26 +33,34 @@ class LicenseNotificationService
      */
     protected function sendKeyExpiryAlerts(array &$stats): void
     {
-        $keys = SoftwareLicenseKey::with('softwareLicense')
+        $keys = SoftwareLicenseKey::with('softwareLicense.workspace')
+            ->whereHas('softwareLicense', function ($q) {
+                $q->whereDoesntHave('workspace', fn ($wq) => $wq->whereIn('status', ['suspended', 'cancelled']));
+            })
             ->whereNotNull('expiry_date')
             ->whereIn('status', ['active', 'expiring_soon'])
             ->get();
 
         foreach ($keys as $key) {
-            $daysUntil = (int) now()->startOfDay()->diffInDays(Carbon::parse($key->expiry_date)->startOfDay(), false);
+            $expiryDate = Carbon::parse($key->expiry_date)->startOfDay();
+            $daysUntil = (int) now()->startOfDay()->diffInDays($expiryDate, false);
 
             $interval = $this->matchInterval($daysUntil);
-            if ($interval === null) continue;
+            if ($interval === null) {
+                continue;
+            }
 
-            $alertKey = "key_expiry_{$key->id}_{$interval}d";
+            $alertKey = "key_expiry_{$key->id}_{$expiryDate->toDateString()}_{$interval}d";
 
-            if ($this->alreadySent($alertKey)) continue;
+            if ($this->alreadySent($alertKey)) {
+                continue;
+            }
 
             $licenseName = $key->softwareLicense->name ?? 'Unknown License';
-            $keyLabel = $key->key_label ?? ('Key #' . $key->id);
+            $keyLabel = $key->key_label ?? ('Key #'.$key->id);
 
             if ($interval === 0) {
-                $title = "License key expired";
+                $title = 'License key expired';
                 $message = "License key {$key->masked_key} ({$keyLabel}) under {$licenseName} has expired.";
             } else {
                 $title = "License key expiring in {$interval} days";
@@ -67,7 +73,7 @@ class LicenseNotificationService
                 'days_until_expiry' => $daysUntil,
                 'interval' => $interval,
                 'alert_key' => $alertKey,
-            ]);
+            ], $key->softwareLicense->workspace_id);
 
             $stats['key_alerts']++;
         }
@@ -79,21 +85,27 @@ class LicenseNotificationService
     protected function sendContractExpiryAlerts(array &$stats): void
     {
         $licenses = SoftwareLicense::whereNotNull('expiry_date')
+            ->whereDoesntHave('workspace', fn ($wq) => $wq->whereIn('status', ['suspended', 'cancelled']))
             ->whereIn('status', ['active', 'expiring_soon', 'partially_expired'])
             ->get();
 
         foreach ($licenses as $license) {
-            $daysUntil = (int) now()->startOfDay()->diffInDays(Carbon::parse($license->expiry_date)->startOfDay(), false);
+            $expiryDate = Carbon::parse($license->expiry_date)->startOfDay();
+            $daysUntil = (int) now()->startOfDay()->diffInDays($expiryDate, false);
 
             $interval = $this->matchInterval($daysUntil);
-            if ($interval === null) continue;
+            if ($interval === null) {
+                continue;
+            }
 
-            $alertKey = "contract_expiry_{$license->id}_{$interval}d";
+            $alertKey = "contract_expiry_{$license->id}_{$expiryDate->toDateString()}_{$interval}d";
 
-            if ($this->alreadySent($alertKey)) continue;
+            if ($this->alreadySent($alertKey)) {
+                continue;
+            }
 
             if ($interval === 0) {
-                $title = "License contract expired";
+                $title = 'License contract expired';
                 $message = "{$license->name} contract has expired.";
             } else {
                 $title = "License contract expiring in {$interval} days";
@@ -105,7 +117,7 @@ class LicenseNotificationService
                 'days_until_expiry' => $daysUntil,
                 'interval' => $interval,
                 'alert_key' => $alertKey,
-            ]);
+            ], $license->workspace_id);
 
             $stats['contract_alerts']++;
         }
@@ -117,21 +129,27 @@ class LicenseNotificationService
     protected function sendRenewalDueAlerts(array &$stats): void
     {
         $licenses = SoftwareLicense::whereNotNull('renewal_due_date')
+            ->whereDoesntHave('workspace', fn ($wq) => $wq->whereIn('status', ['suspended', 'cancelled']))
             ->whereIn('status', ['active', 'expiring_soon', 'partially_expired'])
             ->get();
 
         foreach ($licenses as $license) {
-            $daysUntil = (int) now()->startOfDay()->diffInDays(Carbon::parse($license->renewal_due_date)->startOfDay(), false);
+            $renewalDate = Carbon::parse($license->renewal_due_date)->startOfDay();
+            $daysUntil = (int) now()->startOfDay()->diffInDays($renewalDate, false);
 
             $interval = $this->matchInterval($daysUntil);
-            if ($interval === null) continue;
+            if ($interval === null) {
+                continue;
+            }
 
-            $alertKey = "renewal_due_{$license->id}_{$interval}d";
+            $alertKey = "renewal_due_{$license->id}_{$renewalDate->toDateString()}_{$interval}d";
 
-            if ($this->alreadySent($alertKey)) continue;
+            if ($this->alreadySent($alertKey)) {
+                continue;
+            }
 
             if ($interval === 0) {
-                $title = "License renewal due today";
+                $title = 'License renewal due today';
                 $message = "{$license->name} renewal is due today.";
             } else {
                 $title = "License renewal due in {$interval} days";
@@ -143,7 +161,7 @@ class LicenseNotificationService
                 'days_until_renewal' => $daysUntil,
                 'interval' => $interval,
                 'alert_key' => $alertKey,
-            ]);
+            ], $license->workspace_id);
 
             $stats['renewal_alerts']++;
         }
@@ -159,6 +177,7 @@ class LicenseNotificationService
                 return $interval;
             }
         }
+
         return null;
     }
 
@@ -175,18 +194,8 @@ class LicenseNotificationService
     /**
      * Send notification to all admin users.
      */
-    protected function notifyAdmins(string $title, string $message, string $type, array $data = []): void
+    protected function notifyAdmins(string $title, string $message, string $type, array $data = [], ?int $workspaceId = null): void
     {
-        $admins = User::where('role', 'admin')->where('status', 'active')->get();
-
-        foreach ($admins as $admin) {
-            Notification::create([
-                'user_id' => $admin->id,
-                'type'    => $type,
-                'title'   => $title,
-                'message' => $message,
-                'data'    => $data,
-            ]);
-        }
+        NotificationService::notifyAdmins($type, $title, $message, $data, $workspaceId);
     }
 }

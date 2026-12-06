@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
+use App\Models\AssetModel;
 use App\Models\AuditLog;
+use App\Models\Category;
+use App\Support\WorkspaceRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -22,7 +24,7 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
-        $query = Category::with('parent');
+        $query = Category::with('parent')->withCount('children');
         if ($search = $request->get('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -45,12 +47,14 @@ class CategoryController extends Controller implements HasMiddleware
         }
         $categories = $query->orderBy('sort_order')->orderBy('name')->paginate(15)->withQueryString();
         $parents = Category::orderBy('name')->get();
+
         return view('categories.index', compact('categories', 'parents'));
     }
 
     public function create()
     {
         $parentOptions = Category::active()->orderBy('name')->get();
+
         return view('categories.create', compact('parentOptions'));
     }
 
@@ -59,6 +63,7 @@ class CategoryController extends Controller implements HasMiddleware
         $validated = $this->validateCategory($request);
         $category = Category::create($validated);
         AuditLog::log('created', $category, "Category '{$category->name}' was created");
+
         return redirect()->route('categories.index')->with('success', 'Category created successfully.');
     }
 
@@ -105,6 +110,7 @@ class CategoryController extends Controller implements HasMiddleware
         $validated = $this->validateCategory($request, $category);
         $category->update($validated);
         AuditLog::log('updated', $category, "Category '{$category->name}' was updated");
+
         return redirect()->route('categories.index')->with('success', 'Category updated successfully.');
     }
 
@@ -116,13 +122,15 @@ class CategoryController extends Controller implements HasMiddleware
             $category->accessories()->exists() ||
             $category->consumables()->exists() ||
             $category->components()->exists() ||
-            $category->softwareLicenses()->exists()
+            $category->softwareLicenses()->exists() ||
+            AssetModel::where('category_id', $category->id)->exists()
         ) {
             return redirect()->route('categories.index')->with('error', 'This category cannot be deleted because it has child categories or linked records.');
         }
 
         AuditLog::log('deleted', $category, "Category '{$category->name}' was deleted");
         $category->delete();
+
         return redirect()->route('categories.index')->with('success', 'Category deleted successfully.');
     }
 
@@ -130,9 +138,9 @@ class CategoryController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'nullable|string|max:100|unique:categories,code' . ($category ? ',' . $category->id : ''),
-            'type' => 'required|in:' . implode(',', Category::TYPES),
-            'parent_id' => 'nullable|exists:categories,id',
+            'code' => ['nullable', 'string', 'max:100', WorkspaceRules::unique(Category::class, 'code', $category?->id)->where('type', $request->input('type', $category?->type ?? 'asset'))],
+            'type' => 'required|in:'.implode(',', Category::TYPES),
+            'parent_id' => ['nullable', WorkspaceRules::exists(Category::class)],
             'description' => 'nullable|string',
             'icon' => 'nullable|string|max:100',
             'color' => 'nullable|string|max:20',
@@ -146,7 +154,7 @@ class CategoryController extends Controller implements HasMiddleware
             'requires_warranty' => 'nullable|boolean',
             'allow_assignment' => 'nullable|boolean',
             'allow_depreciation' => 'nullable|boolean',
-            'status' => 'required|in:' . implode(',', Category::STATUSES),
+            'status' => 'required|in:'.implode(',', Category::STATUSES),
             'sort_order' => 'nullable|integer|min:0|max:999999',
             'notes' => 'nullable|string',
         ]);
@@ -155,15 +163,39 @@ class CategoryController extends Controller implements HasMiddleware
         $validated['requires_asset_code'] = $request->boolean('requires_asset_code');
         $validated['requires_purchase_date'] = $request->boolean('requires_purchase_date');
         $validated['requires_warranty'] = $request->boolean('requires_warranty');
-        $validated['allow_assignment'] = $request->boolean('allow_assignment', true);
-        $validated['allow_depreciation'] = $request->boolean('allow_depreciation', true);
+        $validated['allow_assignment'] = $request->boolean('allow_assignment', $category?->allow_assignment ?? true);
+        $validated['allow_depreciation'] = $request->boolean('allow_depreciation', $category?->allow_depreciation ?? true);
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 
-        if (!empty($validated['parent_id'])) {
+        if ($category && $category->type !== $validated['type'] && (
+            $category->children()->exists() ||
+            $category->assets()->exists() ||
+            $category->accessories()->exists() ||
+            $category->consumables()->exists() ||
+            $category->components()->exists() ||
+            $category->softwareLicenses()->exists() ||
+            AssetModel::where('category_id', $category->id)->exists()
+        )) {
+            return back()->withErrors(['type' => 'Cannot change category type while it has child categories or linked records.'])->withInput()->throwResponse();
+        }
+
+        if (! empty($validated['parent_id'])) {
             $parent = Category::find($validated['parent_id']);
 
             if ($category && (int) $validated['parent_id'] === (int) $category->id) {
                 return back()->withErrors(['parent_id' => 'A category cannot be its own parent.'])->withInput()->throwResponse();
+            }
+
+            if ($category && $parent) {
+                $ancestor = $parent;
+                $seen = [(int) $category->id];
+                while ($ancestor) {
+                    if (in_array((int) $ancestor->id, $seen, true)) {
+                        return back()->withErrors(['parent_id' => 'Cannot select a descendant category as parent (circular hierarchy).'])->withInput()->throwResponse();
+                    }
+                    $seen[] = (int) $ancestor->id;
+                    $ancestor = $ancestor->parent;
+                }
             }
 
             if ($parent && $parent->type !== $validated['type']) {

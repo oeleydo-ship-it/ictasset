@@ -23,23 +23,25 @@
                 </ol>
             </nav>
         </div>
-        @if(auth()->user()->role !== 'employee')
-            <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex gap-2 flex-wrap">
+            @if(auth()->user()?->hasPermission('consumables.edit'))
                 <a href="{{ route('consumables.edit', $consumable) }}" class="btn btn-outline-primary btn-sm">
                     <i class="bi bi-pencil me-1"></i>Edit
                 </a>
+            @endif
+            @if(auth()->user()?->hasPermission('consumables.stock'))
                 <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#stockInModal">
                     <i class="bi bi-box-arrow-in-down me-1"></i>Stock In
                 </button>
                 <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#stockOutModal"
-                    {{ $consumable->available_quantity <= 0 ? 'disabled' : '' }}>
+                    {{ $consumable->status !== 'active' || $consumable->available_quantity <= 0 ? 'disabled' : '' }}>
                     <i class="bi bi-box-arrow-up me-1"></i>Stock Out
                 </button>
                 <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#stockAdjustModal">
                     <i class="bi bi-sliders me-1"></i>Adjust
                 </button>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
@@ -49,7 +51,7 @@
             @if($consumable->image)
                 <div class="card mb-3">
                     <div class="card-body text-center p-3">
-                        <img src="{{ Storage::url($consumable->image) }}" alt="{{ $consumable->name }}"
+                        <img src="{{ Storage::disk('public')->url($consumable->image) }}" alt="{{ $consumable->name }}"
                             class="img-fluid rounded" style="max-height:180px;object-fit:contain;">
                     </div>
                 </div>
@@ -111,7 +113,7 @@
                 <div class="card mb-3">
                     <div class="card-body p-3">
                         <h6 class="fw-semibold mb-2"><i class="bi bi-paperclip me-2 text-primary"></i>Attachment</h6>
-                        <a href="{{ Storage::url($consumable->attachment) }}" target="_blank"
+                        <a href="{{ Storage::disk('public')->url($consumable->attachment) }}" target="_blank"
                             class="btn btn-outline-secondary btn-sm w-100">
                             <i class="bi bi-file-earmark-arrow-down me-1"></i>Download File
                         </a>
@@ -286,9 +288,9 @@
                                 <td class="fw-bold">{{ $tx->quantity }}</td>
                                 <td>
                                     @if($tx->employee_id)
-                                        <i class="bi bi-person me-1"></i>{{ $tx->employee->name }}
+                                        <i class="bi bi-person me-1"></i>{{ $tx->employee?->name ?? 'Deleted Employee' }}
                                     @elseif($tx->department_id)
-                                        <i class="bi bi-building me-1"></i>{{ $tx->department->name }}
+                                        <i class="bi bi-building me-1"></i>{{ $tx->department?->name ?? 'Deleted Department' }}
                                     @else
                                         -
                                     @endif
@@ -307,7 +309,7 @@
         </div>
     </div>
 
-    @if(auth()->user()->role !== 'employee')
+    @if(auth()->user()?->hasPermission('consumables.stock'))
         <!-- Stock In Modal -->
         <div class="modal fade" id="stockInModal" tabindex="-1">
             <div class="modal-dialog">

@@ -13,7 +13,9 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('admin.roles.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Role</a>
+        @if(\App\Models\PlatformSetting::isSingleCompany() || auth()->user()->isPlatformAdmin())
+            <a href="{{ route('admin.roles.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Role</a>
+        @endif
     </div>
 
     <div class="table-container">
@@ -51,12 +53,14 @@
                             </td>
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('admin.roles.show', $role) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
-                                <a href="{{ route('admin.roles.edit', $role) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                @if(\App\Models\PlatformSetting::isSingleCompany() || auth()->user()->isPlatformAdmin())
+                                    <a href="{{ route('admin.roles.edit', $role) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                 @if(!$role->is_system)
                                     <form method="POST" action="{{ route('admin.roles.destroy', $role) }}" class="d-inline" onsubmit="return confirm('Delete this role?')">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                                     </form>
+                                @endif
                                 @endif
                             </td>
                         </tr>

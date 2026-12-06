@@ -53,7 +53,7 @@
                         <input type="file" name="logo" class="form-control @error('logo') is-invalid @enderror" accept="image/*">
                         @error('logo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         @if(isset($brand) && $brand->logo)
-                            <div class="mt-2"><img src="{{ Storage::url($brand->logo) }}" alt="" style="max-height:40px"></div>
+                            <div class="mt-2"><img src="{{ Storage::disk('public')->url($brand->logo) }}" alt="" style="max-height:40px"></div>
                         @endif
                     </div>
                     <div class="col-12">

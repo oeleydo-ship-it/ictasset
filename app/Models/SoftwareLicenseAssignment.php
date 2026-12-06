@@ -15,6 +15,7 @@ class SoftwareLicenseAssignment extends Model
         'assigned_at',
         'revoked_by',
         'revoked_at',
+        'unassigned_at',
         'status',
         'seat_count',
         'device_name',
@@ -26,8 +27,9 @@ class SoftwareLicenseAssignment extends Model
 
     protected $casts = [
         'assigned_at' => 'datetime',
-        'revoked_at'  => 'datetime',
-        'seat_count'  => 'integer',
+        'revoked_at' => 'datetime',
+        'unassigned_at' => 'datetime',
+        'seat_count' => 'integer',
     ];
 
     public function softwareLicense()
@@ -54,22 +56,24 @@ class SoftwareLicenseAssignment extends Model
     public function getTargetAttribute()
     {
         return match ($this->assignment_target_type) {
-            'user'       => User::find($this->assignment_target_id),
-            'employee'   => Employee::find($this->assignment_target_id),
-            'asset'      => Asset::find($this->assignment_target_id),
+            'user' => User::find($this->assignment_target_id),
+            'employee' => Employee::find($this->assignment_target_id),
+            'asset' => Asset::find($this->assignment_target_id),
             'department' => Department::find($this->assignment_target_id),
-            'location'   => Location::find($this->assignment_target_id),
-            default      => null,
+            'location' => Location::find($this->assignment_target_id),
+            default => null,
         };
     }
 
     public function getTargetNameAttribute(): string
     {
         $target = $this->target;
-        if (!$target) return 'Unknown';
+        if (! $target) {
+            return 'Unknown';
+        }
 
         return match ($this->assignment_target_type) {
-            'asset' => $target->name . ' (' . $target->asset_code . ')',
+            'asset' => $target->name.' ('.$target->asset_code.')',
             default => $target->name,
         };
     }
@@ -78,10 +82,10 @@ class SoftwareLicenseAssignment extends Model
     {
         return match ($this->status) {
             'assigned' => 'success',
-            'revoked'  => 'warning',
-            'expired'  => 'danger',
+            'revoked' => 'warning',
+            'expired' => 'danger',
             'inactive' => 'secondary',
-            default    => 'secondary',
+            default => 'secondary',
         };
     }
 }

@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class ItemRequest extends Model
 {
-    use HasFactory, \App\Models\Concerns\BelongsToWorkspace;
+    use BelongsToWorkspace, HasFactory;
 
     protected $table = 'item_requests';
 
@@ -22,10 +23,10 @@ class ItemRequest extends Model
 
     protected $casts = [
         'needed_by_date' => 'date',
-        'reviewed_at'    => 'datetime',
-        'approved_at'    => 'datetime',
-        'rejected_at'    => 'datetime',
-        'fulfilled_at'   => 'datetime',
+        'reviewed_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'fulfilled_at' => 'datetime',
     ];
 
     // ─── Relationships ────────────────────────────────────────────
@@ -101,40 +102,40 @@ class ItemRequest extends Model
 
     public static function generateRequestNumber(): string
     {
-        $prefix = 'REQ-' . date('Ym') . '-';
-        $last = static::where('request_number', 'like', $prefix . '%')
-            ->orderByDesc('request_number')
+        $prefix = 'REQ-'.date('Ym').'-';
+        $last = static::withoutGlobalScope('workspace')->where('request_number', 'like', $prefix.'%')
+            ->orderByDesc('id')
             ->value('request_number');
 
         $seq = $last ? ((int) substr($last, strlen($prefix)) + 1) : 1;
 
-        return $prefix . str_pad($seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad($seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'draft'               => 'secondary',
-            'submitted'           => 'primary',
-            'under_review'        => 'info',
-            'approved'            => 'success',
-            'partially_approved'  => 'warning',
-            'rejected'            => 'danger',
-            'fulfilled'           => 'success',
+            'draft' => 'secondary',
+            'submitted' => 'primary',
+            'under_review' => 'info',
+            'approved' => 'success',
+            'partially_approved' => 'warning',
+            'rejected' => 'danger',
+            'fulfilled' => 'success',
             'partially_fulfilled' => 'warning',
-            'cancelled'           => 'secondary',
-            default               => 'secondary',
+            'cancelled' => 'secondary',
+            default => 'secondary',
         };
     }
 
     public function getPriorityBadgeAttribute(): string
     {
         return match ($this->priority) {
-            'low'    => 'secondary',
+            'low' => 'secondary',
             'medium' => 'primary',
-            'high'   => 'warning',
+            'high' => 'warning',
             'urgent' => 'danger',
-            default  => 'secondary',
+            default => 'secondary',
         };
     }
 

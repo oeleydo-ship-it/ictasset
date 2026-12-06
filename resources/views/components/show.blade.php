@@ -27,15 +27,22 @@
             </nav>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            @if(auth()->user()->hasPermission('components.edit'))
+            @if(auth()->user()?->hasPermission('components.edit'))
                 <a href="{{ route('components.edit', $component) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
                 <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#stockInModal"><i class="bi bi-box-arrow-in-down me-1"></i>Add Stock</button>
                 <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#adjustModal"><i class="bi bi-sliders me-1"></i>Adjust</button>
             @endif
-            @if(auth()->user()->hasPermission('components.install') && $component->available_quantity > 0)
+            @if(auth()->user()?->hasPermission('components.install') && $component->status === 'active' && $component->available_quantity > 0)
                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#installModal"><i class="bi bi-download me-1"></i>Install</button>
             @endif
             <a href="{{ route('components.history', $component) }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-clock-history me-1"></i>History</a>
+            @if(auth()->user()?->hasPermission('components.delete') && $component->installed_quantity === 0)
+                <form action="{{ route('components.destroy', $component) }}" method="POST" class="d-inline"
+                    onsubmit="return confirm('Delete this component? This cannot be undone.');">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            @endif
         </div>
     </div>
 
@@ -48,7 +55,7 @@
                 <div class="card-body">
                     <h6 class="fw-semibold mb-3 border-bottom pb-2"><i class="bi bi-info-circle me-2 text-primary"></i>Basic Information</h6>
                     @if($component->image)
-                        <div class="text-center mb-3"><img src="{{ asset('storage/' . $component->image) }}" alt="" class="img-fluid rounded" style="max-height:120px;"></div>
+                        <div class="text-center mb-3"><img src="{{ Storage::disk('public')->url($component->image) }}" alt="" class="img-fluid rounded" style="max-height:120px;"></div>
                     @endif
                     <div class="row g-2">
                         <div class="col-6"><small class="text-muted d-block">Category</small><span>{{ $component->category?->name ?? '-' }}</span></div>
@@ -270,13 +277,24 @@
             <div class="modal-body">
                 <div class="mb-3"><label class="form-label">Adjustment Type <span class="text-danger">*</span></label>
                     <select name="adjustment_type" class="form-select" required>
+                        @unless($component->is_serialized)
                         <option value="correction_add">Correction — Add</option>
+                        @endunless
                         <option value="correction_remove">Correction — Remove</option>
                         <option value="damaged">Mark as Damaged</option>
                         <option value="lost">Mark as Lost</option>
                     </select></div>
+                @if($component->is_serialized)
+                <div class="mb-3"><label class="form-label">Unit <span class="text-danger">*</span></label>
+                    <select name="component_unit_id" class="form-select" required>
+                        <option value="">Select Unit</option>
+                        @foreach($component->units->where('status', 'available') as $unit)
+                        <option value="{{ $unit->id }}">{{ $unit->serial_number ?: $unit->asset_tag ?: 'Unit #'.$unit->id }}</option>
+                        @endforeach
+                    </select></div>
+                @endif
                 <div class="mb-3"><label class="form-label">Quantity <span class="text-danger">*</span></label>
-                    <input type="number" name="quantity" class="form-control" min="1" value="1" required></div>
+                    <input type="number" name="quantity" class="form-control" min="1" value="1" @if($component->is_serialized) max="1" readonly @endif required></div>
                 <div class="mb-3"><label class="form-label">Reason</label>
                     <input type="text" name="reason" class="form-control"></div>
             </div>

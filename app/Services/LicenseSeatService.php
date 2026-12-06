@@ -3,9 +3,10 @@
 namespace App\Services;
 
 use App\Models\SoftwareLicense;
-use App\Models\SoftwareLicenseKey;
 use App\Models\SoftwareLicenseAssignment;
+use App\Models\SoftwareLicenseKey;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LicenseSeatService
 {
@@ -14,20 +15,24 @@ class LicenseSeatService
      */
     public function recalculateSeats(SoftwareLicense $license): void
     {
-        $license->keys()->each(function (SoftwareLicenseKey $key) {
-            $key->update([
-                'used_count' => $key->activeAssignments()->sum('seat_count'),
-            ]);
-        });
+        $hasKeys = $license->keys()->exists();
 
-        $totalSeats   = $license->keys()->sum('seat_count');
-        $usedSeats    = $license->activeAssignments()->sum('seat_count');
+        if ($hasKeys) {
+            $license->keys()->each(function (SoftwareLicenseKey $key) {
+                $key->update([
+                    'used_count' => $key->activeAssignments()->sum('seat_count'),
+                ]);
+            });
+        }
+
+        $totalSeats = $hasKeys ? $license->keys()->sum('seat_count') : (int) $license->total_seats;
+        $usedSeats = $license->activeAssignments()->sum('seat_count');
         $revokedSeats = $license->licenseAssignments()->where('status', 'revoked')->sum('seat_count');
 
         $license->update([
-            'total_seats'    => $totalSeats,
-            'used_seats'     => $usedSeats,
-            'revoked_seats'  => $revokedSeats,
+            'total_seats' => $totalSeats,
+            'used_seats' => $usedSeats,
+            'revoked_seats' => $revokedSeats,
         ]);
     }
 
@@ -36,6 +41,14 @@ class LicenseSeatService
      */
     public function usableAvailableSeats(SoftwareLicense $license): int
     {
+        if (! $license->keys()->exists()) {
+            if (in_array($license->status, ['expired', 'suspended', 'inactive'], true)) {
+                return 0;
+            }
+
+            return max(0, (int) $license->total_seats - (int) $license->used_seats);
+        }
+
         return $license->keys()
             ->whereIn('status', ['active', 'expiring_soon'])
             ->get()
@@ -62,7 +75,7 @@ class LicenseSeatService
         if ($keyId) {
             $key = SoftwareLicenseKey::where('software_license_id', $license->id)->find($keyId);
 
-            if (!$key) {
+            if (! $key) {
                 return 'Selected key does not belong to this license.';
             }
 
@@ -96,6 +109,10 @@ class LicenseSeatService
             return "Not enough usable available seats. Usable available: {$usable}";
         }
 
+        if ($license->keys()->exists() && ! $this->autoPickKey($license, $seatCount)) {
+            return "No single active license key has {$seatCount} available seats. Select a specific key or assign fewer seats.";
+        }
+
         return null;
     }
 
@@ -121,29 +138,50 @@ class LicenseSeatService
         ?int $keyId = null
     ): SoftwareLicenseAssignment {
         return DB::transaction(function () use ($license, $data, $keyId) {
+            $lockedLicense = SoftwareLicense::query()->lockForUpdate()->findOrFail($license->id);
+            $seatCount = (int) ($data['seat_count'] ?? 1);
+
+            if ($keyId) {
+                $lockedKey = SoftwareLicenseKey::query()
+                    ->where('software_license_id', $lockedLicense->id)
+                    ->lockForUpdate()
+                    ->find($keyId);
+                if (! $lockedKey) {
+                    throw ValidationException::withMessages(['software_license_key_id' => 'Selected key does not belong to this license.']);
+                }
+            }
+
+            if ($error = $this->validateAssignment($lockedLicense, $keyId, $seatCount)) {
+                throw ValidationException::withMessages(['seat_count' => $error]);
+            }
+
             // Auto-pick if no key specified
-            if (!$keyId) {
-                $autoKey = $this->autoPickKey($license, $data['seat_count'] ?? 1);
-                $keyId = $autoKey?->id;
+            if (! $keyId && $lockedLicense->keys()->exists()) {
+                $autoKey = $this->autoPickKey($lockedLicense, $seatCount);
+                if (! $autoKey) {
+                    throw ValidationException::withMessages(['seat_count' => "No single active license key has {$seatCount} available seats."]);
+                }
+                $keyId = $autoKey->id;
             }
 
             $assignment = SoftwareLicenseAssignment::create(array_merge($data, [
-                'software_license_id'     => $license->id,
+                'software_license_id' => $lockedLicense->id,
                 'software_license_key_id' => $keyId,
-                'assigned_by'             => auth()->id(),
-                'assigned_at'             => now(),
-                'status'                  => 'assigned',
+                'assigned_by' => auth()->id(),
+                'assigned_at' => now(),
+                'status' => 'assigned',
             ]));
 
             // Increment key used count
             if ($keyId) {
-                $key = SoftwareLicenseKey::find($keyId);
+                $key = SoftwareLicenseKey::query()->lockForUpdate()->find($keyId);
                 if ($key) {
-                    $key->increment('used_count', $data['seat_count'] ?? 1);
+                    $key->increment('used_count', $seatCount);
                 }
             }
 
-            $this->recalculateSeats($license);
+            $this->recalculateSeats($lockedLicense);
+            $lockedLicense->syncSeatState();
 
             return $assignment;
         });
@@ -155,22 +193,29 @@ class LicenseSeatService
     public function revokeSeat(SoftwareLicenseAssignment $assignment): void
     {
         DB::transaction(function () use ($assignment) {
-            $assignment->update([
-                'status'     => 'revoked',
+            $lockedAssignment = SoftwareLicenseAssignment::query()->lockForUpdate()->findOrFail($assignment->id);
+
+            if ($lockedAssignment->status !== 'assigned') {
+                throw ValidationException::withMessages(['assignment' => 'Only active seat assignments can be revoked.']);
+            }
+
+            $lockedAssignment->update([
+                'status' => 'revoked',
                 'revoked_by' => auth()->id(),
                 'revoked_at' => now(),
+                'unassigned_at' => now(),
             ]);
 
-            if ($assignment->software_license_key_id) {
-                $key = SoftwareLicenseKey::find($assignment->software_license_key_id);
+            if ($lockedAssignment->software_license_key_id) {
+                $key = SoftwareLicenseKey::query()->lockForUpdate()->find($lockedAssignment->software_license_key_id);
                 if ($key) {
                     $key->update([
-                        'used_count' => max(0, $key->used_count - $assignment->seat_count),
+                        'used_count' => max(0, $key->used_count - $lockedAssignment->seat_count),
                     ]);
                 }
             }
 
-            $this->recalculateSeats($assignment->softwareLicense);
+            $this->recalculateSeats($lockedAssignment->softwareLicense);
         });
     }
 }

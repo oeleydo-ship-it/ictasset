@@ -14,16 +14,27 @@ class Setting extends Model
 
     protected $fillable = ['workspace_id', 'key', 'value'];
 
-    public static function get($key, $default = null)
+    public static function get(string $key, mixed $default = null): mixed
     {
         $workspaceId = WorkspaceContext::id() ?? 'global';
 
-        return Cache::rememberForever('setting_'.$workspaceId.'_'.$key, function () use ($key, $default) {
-            $query = self::query()->where('key', $key);
-            $setting = $query->first();
+        $cached = Cache::rememberForever('setting_'.$workspaceId.'_'.$key, function () use ($key) {
+            $setting = self::query()
+                ->where('key', $key)
+                ->where('workspace_id', WorkspaceContext::id())
+                ->first();
 
-            return $setting ? $setting->value : $default;
+            return [
+                'found' => (bool) $setting,
+                'value' => $setting?->value,
+            ];
         });
+
+        if (is_array($cached) && array_key_exists('found', $cached)) {
+            return $cached['found'] ? $cached['value'] : $default;
+        }
+
+        return $cached ?? $default;
     }
 
     public static function set($key, $value)

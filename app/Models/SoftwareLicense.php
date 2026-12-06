@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
+use App\Services\LicenseSeatService;
+use App\Services\LicenseStatusService;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SoftwareLicense extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'workspace_id',
@@ -56,26 +61,26 @@ class SoftwareLicense extends Model
     ];
 
     protected $casts = [
-        'purchase_date'            => 'date',
-        'activation_date'          => 'date',
-        'expiry_date'              => 'date',
-        'renewal_due_date'         => 'date',
-        'contract_start_date'      => 'date',
-        'contract_end_date'        => 'date',
-        'next_key_expiry_date'     => 'date',
-        'cost'                     => 'decimal:2',
-        'renewal_cost'             => 'decimal:2',
-        'is_active'                => 'boolean',
-        'auto_renew'               => 'boolean',
-        'partially_expired'        => 'boolean',
-        'total_seats'              => 'integer',
-        'used_seats'               => 'integer',
-        'reserved_seats'           => 'integer',
-        'revoked_seats'            => 'integer',
-        'grace_period_days'        => 'integer',
-        'active_keys_count'        => 'integer',
+        'purchase_date' => 'date',
+        'activation_date' => 'date',
+        'expiry_date' => 'date',
+        'renewal_due_date' => 'date',
+        'contract_start_date' => 'date',
+        'contract_end_date' => 'date',
+        'next_key_expiry_date' => 'date',
+        'cost' => 'decimal:2',
+        'renewal_cost' => 'decimal:2',
+        'is_active' => 'boolean',
+        'auto_renew' => 'boolean',
+        'partially_expired' => 'boolean',
+        'total_seats' => 'integer',
+        'used_seats' => 'integer',
+        'reserved_seats' => 'integer',
+        'revoked_seats' => 'integer',
+        'grace_period_days' => 'integer',
+        'active_keys_count' => 'integer',
         'expiring_soon_keys_count' => 'integer',
-        'expired_keys_count'       => 'integer',
+        'expired_keys_count' => 'integer',
     ];
 
     // ── Relationships ──
@@ -171,40 +176,55 @@ class SoftwareLicense extends Model
         return $this->keys()->where('status', 'expired')->sum('seat_count');
     }
 
-    public function getContractExpiryAttribute(): ?\Carbon\Carbon
+    public function getContractExpiryAttribute(): ?Carbon
     {
         return $this->expiry_date;
     }
 
     public function getIsExpiredAttribute(): bool
     {
-        if (!$this->expiry_date) return false;
+        if (! $this->expiry_date) {
+            return false;
+        }
         $graceDays = $this->grace_period_days ?? 0;
-        return now()->greaterThan(\Carbon\Carbon::parse($this->expiry_date)->addDays($graceDays));
+
+        return now()->greaterThan(Carbon::parse($this->expiry_date)->addDays($graceDays));
     }
 
     public function getIsExpiringSoonAttribute(): bool
     {
-        if (!$this->expiry_date || $this->is_expired) return false;
-        $days = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($this->expiry_date)->startOfDay(), false);
+        if (! $this->expiry_date || $this->is_expired) {
+            return false;
+        }
+        $days = (int) now()->startOfDay()->diffInDays(Carbon::parse($this->expiry_date)->startOfDay(), false);
+
         return $days <= 90;
     }
 
     public function getDaysUntilExpiryAttribute(): ?int
     {
-        if (!$this->expiry_date) return null;
-        return (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($this->expiry_date)->startOfDay(), false);
+        if (! $this->expiry_date) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays(Carbon::parse($this->expiry_date)->startOfDay(), false);
     }
 
     public function getDaysUntilNextKeyExpiryAttribute(): ?int
     {
-        if (!$this->next_key_expiry_date) return null;
-        return (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($this->next_key_expiry_date)->startOfDay(), false);
+        if (! $this->next_key_expiry_date) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays(Carbon::parse($this->next_key_expiry_date)->startOfDay(), false);
     }
 
     public function getHasMismatchedKeyExpiryAttribute(): bool
     {
-        if (!$this->expiry_date) return false;
+        if (! $this->expiry_date) {
+            return false;
+        }
+
         return $this->keys()
             ->whereNotNull('expiry_date')
             ->where('expiry_date', '<', $this->expiry_date)
@@ -214,7 +234,10 @@ class SoftwareLicense extends Model
 
     public function getUtilizationPercentAttribute(): float
     {
-        if ($this->total_seats <= 0) return 0;
+        if ($this->total_seats <= 0) {
+            return 0;
+        }
+
         return round(($this->used_seats / $this->total_seats) * 100, 1);
     }
 
@@ -222,7 +245,7 @@ class SoftwareLicense extends Model
 
     public function recalculateSeats(): void
     {
-        app(\App\Services\LicenseSeatService::class)->recalculateSeats($this);
+        app(LicenseSeatService::class)->recalculateSeats($this);
     }
 
     public function syncSeatState(): void
@@ -234,7 +257,7 @@ class SoftwareLicense extends Model
 
     public function recalculateStatus(): void
     {
-        app(\App\Services\LicenseStatusService::class)->recalculateLicense($this);
+        app(LicenseStatusService::class)->recalculateLicense($this);
         $this->refresh();
         $this->recalculateCompliance();
     }
@@ -259,28 +282,28 @@ class SoftwareLicense extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'active'            => 'success',
-            'expired'           => 'danger',
-            'expiring_soon'     => 'warning',
-            'partially_expired' => 'orange',
-            'renewal_due'       => 'info',
-            'inactive'          => 'secondary',
-            'suspended'         => 'dark',
-            'exhausted'         => 'info',
-            'overused'          => 'danger',
-            default             => 'secondary',
+            'active' => 'success',
+            'expired' => 'danger',
+            'expiring_soon' => 'warning',
+            'partially_expired' => 'warning',
+            'renewal_due' => 'info',
+            'inactive' => 'secondary',
+            'suspended' => 'dark',
+            'exhausted' => 'info',
+            'overused' => 'danger',
+            default => 'secondary',
         };
     }
 
     public function getComplianceBadgeAttribute(): string
     {
         return match ($this->compliance_status) {
-            'compliant'      => 'success',
-            'underutilized'  => 'info',
+            'compliant' => 'success',
+            'underutilized' => 'info',
             'fully_utilized' => 'warning',
-            'overutilized'   => 'danger',
-            'expired'        => 'danger',
-            default          => 'secondary',
+            'overutilized' => 'danger',
+            'expired' => 'danger',
+            default => 'secondary',
         };
     }
 

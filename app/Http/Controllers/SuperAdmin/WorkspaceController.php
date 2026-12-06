@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\Role;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\WorkspaceFeatureService;
+use App\Services\WorkspaceQuotaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,12 +63,22 @@ class WorkspaceController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:trial,active,suspended,cancelled'],
             'plan_id' => ['nullable', 'exists:plans,id'],
+            'trial_ends_at' => ['nullable', 'date'],
+            'max_users' => ['nullable', 'integer', 'min:1'],
+            'max_assets' => ['nullable', 'integer', 'min:1'],
+            'max_employees' => ['nullable', 'integer', 'min:1'],
+            'max_locations' => ['nullable', 'integer', 'min:1'],
+            'max_licenses' => ['nullable', 'integer', 'min:1'],
+            'max_accessories' => ['nullable', 'integer', 'min:1'],
+            'max_consumables' => ['nullable', 'integer', 'min:1'],
+            'max_components' => ['nullable', 'integer', 'min:1'],
+            'max_storage_mb' => ['nullable', 'integer', 'min:1'],
             'owner_name' => ['required', 'string', 'max:255'],
             'owner_email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'owner_password' => ['required', 'string', 'min:8'],
         ]);
 
-        $workspace = DB::transaction(function () use ($validated) {
+        $workspace = DB::transaction(function () use ($validated, $request) {
             $owner = User::create([
                 'name' => $validated['owner_name'],
                 'email' => $validated['owner_email'],
@@ -75,6 +88,12 @@ class WorkspaceController extends Controller
                 'is_active' => true,
             ]);
 
+            $plan = ! empty($validated['plan_id']) ? Plan::find($validated['plan_id']) : null;
+            $trialDays = $plan ? (int) $plan->trial_days : 14;
+            $trialEndsAt = $validated['status'] === 'trial'
+                ? ($validated['trial_ends_at'] ?? ($trialDays > 0 ? now()->addDays($trialDays) : null))
+                : ($validated['trial_ends_at'] ?? null);
+
             $workspace = Workspace::create([
                 'name' => $validated['name'],
                 'company_name' => $validated['company_name'] ?? $validated['name'],
@@ -82,7 +101,17 @@ class WorkspaceController extends Controller
                 'phone' => $validated['phone'] ?? null,
                 'status' => $validated['status'],
                 'owner_id' => $owner->id,
-                'trial_ends_at' => $validated['status'] === 'trial' ? now()->addDays(14) : null,
+                'trial_ends_at' => $trialEndsAt,
+                'max_users' => $validated['max_users'] ?? null,
+                'max_assets' => $validated['max_assets'] ?? null,
+                'max_employees' => $validated['max_employees'] ?? null,
+                'max_locations' => $validated['max_locations'] ?? null,
+                'max_licenses' => $validated['max_licenses'] ?? null,
+                'max_accessories' => $validated['max_accessories'] ?? null,
+                'max_consumables' => $validated['max_consumables'] ?? null,
+                'max_components' => $validated['max_components'] ?? null,
+                'max_storage_mb' => $validated['max_storage_mb'] ?? null,
+                'feature_overrides' => $this->parseFeatureOverrides($request),
             ]);
 
             $owner->workspaces()->attach($workspace->id, ['role' => 'owner']);
@@ -93,15 +122,14 @@ class WorkspaceController extends Controller
                 $owner->roles()->syncWithoutDetaching([$adminRole->id]);
             }
 
-            if (! empty($validated['plan_id'])) {
-                $plan = Plan::find($validated['plan_id']);
+            if ($plan) {
                 Subscription::create([
                     'workspace_id' => $workspace->id,
                     'plan_id' => $plan->id,
                     'status' => $validated['status'] === 'trial' ? 'trialing' : 'active',
                     'billing_cycle' => 'monthly',
                     'starts_at' => now(),
-                    'trial_ends_at' => $plan->trial_days ? now()->addDays($plan->trial_days) : null,
+                    'trial_ends_at' => $plan->trial_days > 0 ? now()->addDays((int) $plan->trial_days) : null,
                     'ends_at' => now()->addMonth(),
                 ]);
             }
@@ -113,11 +141,16 @@ class WorkspaceController extends Controller
             ->with('success', 'Workspace created successfully.');
     }
 
-    public function show(Workspace $workspace): View
-    {
-        $workspace->load(['owner', 'users', 'subscriptions.plan', 'invoices']);
+    public function show(
+        Workspace $workspace,
+        WorkspaceQuotaService $quotaService,
+        WorkspaceFeatureService $featureService
+    ): View {
+        $workspace->load(['owner', 'users', 'subscriptions.plan', 'invoices.plan']);
+        $usage = $quotaService->usage($workspace);
+        $features = $featureService->allFor($workspace);
 
-        return view('superadmin.workspaces.show', compact('workspace'));
+        return view('superadmin.workspaces.show', compact('workspace', 'usage', 'features'));
     }
 
     public function edit(Workspace $workspace): View
@@ -135,13 +168,53 @@ class WorkspaceController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:trial,active,suspended,cancelled'],
+            'trial_ends_at' => ['nullable', 'date'],
+            'max_users' => ['nullable', 'integer', 'min:1'],
+            'max_assets' => ['nullable', 'integer', 'min:1'],
+            'max_employees' => ['nullable', 'integer', 'min:1'],
+            'max_locations' => ['nullable', 'integer', 'min:1'],
+            'max_licenses' => ['nullable', 'integer', 'min:1'],
+            'max_accessories' => ['nullable', 'integer', 'min:1'],
+            'max_consumables' => ['nullable', 'integer', 'min:1'],
+            'max_components' => ['nullable', 'integer', 'min:1'],
+            'max_storage_mb' => ['nullable', 'integer', 'min:1'],
             'domain' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:100'],
             'timezone' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string'],
+            'plan_id' => ['nullable', 'exists:plans,id'],
         ]);
 
-        $workspace->update($validated);
+        $attributes = collect($validated)->except('plan_id')->all();
+        if ($request->boolean('has_feature_overrides_input') || $request->has('feature_overrides')) {
+            $attributes['feature_overrides'] = $this->parseFeatureOverrides($request);
+        }
+
+        DB::transaction(function () use ($workspace, $validated, $attributes): void {
+            $workspace->update($attributes);
+
+            if (! empty($validated['plan_id'])) {
+                $plan = Plan::find($validated['plan_id']);
+                $current = $workspace->currentSubscription();
+                if ($plan && (! $current || (int) $current->plan_id !== (int) $plan->id)) {
+                    Subscription::query()
+                        ->where('workspace_id', $workspace->id)
+                        ->whereIn('status', ['trialing', 'active', 'past_due'])
+                        ->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+
+                    Subscription::create([
+                        'workspace_id' => $workspace->id,
+                        'plan_id' => $plan->id,
+                        'status' => $workspace->status === 'trial' ? 'trialing' : 'active',
+                        'billing_cycle' => 'monthly',
+                        'starts_at' => now(),
+                        'trial_ends_at' => $plan->trial_days > 0 ? now()->addDays((int) $plan->trial_days) : null,
+                        'ends_at' => now()->addMonth(),
+                        'gateway' => 'manual',
+                    ]);
+                }
+            }
+        });
 
         return redirect()->route('superadmin.workspaces.show', $workspace)
             ->with('success', 'Workspace updated successfully.');
@@ -168,19 +241,39 @@ class WorkspaceController extends Controller
 
     public function impersonate(Request $request, Workspace $workspace): RedirectResponse
     {
-        $owner = $workspace->owner
-            ?: $workspace->users()->orderByPivot('id')->first();
-
-        if (! $owner) {
-            return back()->with('error', 'This workspace has no users to impersonate.');
+        $owner = $workspace->owner;
+        if (! $owner || ! $owner->is_active || in_array($owner->status, ['inactive', 'suspended'], true)) {
+            $owner = $workspace->users()
+                ->where('is_active', true)
+                ->whereNotIn('status', ['inactive', 'suspended'])
+                ->orderByPivot('id')
+                ->first();
         }
 
-        if ($owner->id === auth()->id() && $owner->current_workspace_id === $workspace->id) {
-            return redirect()->route('dashboard')
-                ->with('success', 'You are already using this workspace.');
+        if (! $owner) {
+            return back()->with('error', 'This workspace has no active users to impersonate.');
         }
 
         $impersonatorId = auth()->id();
+
+        if ($owner->id === $impersonatorId) {
+            $owner->forceFill(['current_workspace_id' => $workspace->id])->save();
+            $request->session()->put('impersonator_id', $impersonatorId);
+            $request->session()->put('impersonating_workspace_id', $workspace->id);
+
+            return redirect()->route('dashboard')
+                ->with('success', 'Viewing '.$workspace->name.'.');
+        }
+
+        AuditLog::create([
+            'workspace_id' => $workspace->id,
+            'user_id' => $impersonatorId,
+            'action' => 'impersonation_started',
+            'model_type' => Workspace::class,
+            'model_id' => $workspace->id,
+            'description' => "Superadmin started impersonating {$owner->name} in {$workspace->name}",
+            'ip_address' => $request->ip(),
+        ]);
 
         $owner->forceFill(['current_workspace_id' => $workspace->id])->save();
 
@@ -191,5 +284,31 @@ class WorkspaceController extends Controller
 
         return redirect()->route('dashboard')
             ->with('success', 'You are viewing '.$workspace->name.' as '.$owner->name.'.');
+    }
+
+    /**
+     * @return array<string, bool>|null
+     */
+    protected function parseFeatureOverrides(Request $request): ?array
+    {
+        $raw = $request->input('feature_overrides', []);
+        if (! is_array($raw) || $raw === []) {
+            return null;
+        }
+
+        $overrides = [];
+        foreach (array_keys(Plan::FEATURE_CATALOG) as $key) {
+            if (! array_key_exists($key, $raw)) {
+                continue;
+            }
+            $val = $raw[$key];
+            if ($val === '1' || $val === 1 || $val === true) {
+                $overrides[$key] = true;
+            } elseif ($val === '0' || $val === 0 || $val === false) {
+                $overrides[$key] = false;
+            }
+        }
+
+        return $overrides !== [] ? $overrides : null;
     }
 }

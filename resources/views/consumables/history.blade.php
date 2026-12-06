@@ -50,7 +50,13 @@
                                         <span class="badge bg-warning"><i class="bi bi-arrow-up-right me-1"></i>Stock Out</span>
                                     @endif
                                 </td>
-                                <td class="fw-bold">{{ abs((int) $tx->quantity) }}</td>
+                                <td class="fw-bold">
+                                    @if($tx->type === 'adjustment')
+                                        {{ ($tx->quantity >= 0 ? '+' : '').(int) $tx->quantity }}
+                                    @else
+                                        {{ abs((int) $tx->quantity) }}
+                                    @endif
+                                </td>
                                 <td class="fw-bold text-nowrap">
                                     @php
                                         $rowTotal = $runningTotal;
@@ -66,9 +72,9 @@
                                 </td>
                                 <td>
                                     @if($tx->employee_id)
-                                        <i class="bi bi-person me-1"></i>{{ $tx->employee->name }}
+                                        <i class="bi bi-person me-1"></i>{{ $tx->employee?->name ?? 'Deleted Employee' }}
                                     @elseif($tx->department_id)
-                                        <i class="bi bi-building me-1"></i>{{ $tx->department->name }}
+                                        <i class="bi bi-building me-1"></i>{{ $tx->department?->name ?? 'Deleted Department' }}
                                     @else
                                         -
                                     @endif

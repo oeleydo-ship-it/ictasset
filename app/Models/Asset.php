@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Asset extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     public const STATUSES = [
         'draft', 'in_stock', 'available', 'assigned', 'deployed', 'reserved',
@@ -43,27 +44,27 @@ class Asset extends Model
     ];
 
     protected $casts = [
-        'purchase_date'          => 'date',
-        'delivery_date'          => 'date',
-        'warranty_start'         => 'date',
-        'warranty_end'           => 'date',
-        'depreciation_start_date'=> 'date',
-        'last_maintenance_date'  => 'date',
-        'next_maintenance_date'  => 'date',
-        'last_audit_date'        => 'date',
-        'expected_return_date'   => 'date',
-        'assigned_at'            => 'datetime',
-        'last_returned_at'       => 'datetime',
-        'retired_at'             => 'datetime',
-        'disposed_at'            => 'datetime',
-        'purchase_cost'          => 'decimal:2',
-        'depreciation_rate'      => 'decimal:2',
-        'salvage_value'          => 'decimal:2',
-        'current_book_value'     => 'decimal:2',
-        'encrypted'              => 'boolean',
-        'antivirus_installed'    => 'boolean',
-        'domain_joined'          => 'boolean',
-        'mdm_enrolled'           => 'boolean',
+        'purchase_date' => 'date',
+        'delivery_date' => 'date',
+        'warranty_start' => 'date',
+        'warranty_end' => 'date',
+        'depreciation_start_date' => 'date',
+        'last_maintenance_date' => 'date',
+        'next_maintenance_date' => 'date',
+        'last_audit_date' => 'date',
+        'expected_return_date' => 'date',
+        'assigned_at' => 'datetime',
+        'last_returned_at' => 'datetime',
+        'retired_at' => 'datetime',
+        'disposed_at' => 'datetime',
+        'purchase_cost' => 'decimal:2',
+        'depreciation_rate' => 'decimal:2',
+        'salvage_value' => 'decimal:2',
+        'current_book_value' => 'decimal:2',
+        'encrypted' => 'boolean',
+        'antivirus_installed' => 'boolean',
+        'domain_joined' => 'boolean',
+        'mdm_enrolled' => 'boolean',
     ];
 
     // ── Relationships ──────────────────────────────────────────────
@@ -214,19 +215,19 @@ class Asset extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'draft'       => 'secondary',
-            'in_stock'    => 'info',
-            'available'   => 'success',
-            'assigned'    => 'primary',
-            'deployed'    => 'info',
-            'reserved'    => 'dark',
+            'draft' => 'secondary',
+            'in_stock' => 'info',
+            'available' => 'success',
+            'assigned' => 'primary',
+            'deployed' => 'info',
+            'reserved' => 'dark',
             'maintenance' => 'warning',
-            'in_repair'   => 'warning',
-            'retired'     => 'dark',
-            'disposed'    => 'secondary',
-            'lost'        => 'danger',
-            'stolen'      => 'danger',
-            default       => 'info',
+            'in_repair' => 'warning',
+            'retired' => 'dark',
+            'disposed' => 'secondary',
+            'lost' => 'danger',
+            'stolen' => 'danger',
+            default => 'info',
         };
     }
 
@@ -260,73 +261,86 @@ class Asset extends Model
     public function getConditionBadgeAttribute(): string
     {
         return match ($this->condition) {
-            'new'       => 'success',
+            'new' => 'success',
             'excellent' => 'success',
-            'good'      => 'info',
-            'fair'      => 'warning',
-            'poor'      => 'warning',
-            'damaged'   => 'danger',
-            default     => 'secondary',
+            'good' => 'info',
+            'fair' => 'warning',
+            'poor' => 'warning',
+            'damaged' => 'danger',
+            default => 'secondary',
         };
     }
 
     public function getOwnershipBadgeAttribute(): string
     {
         return match ($this->ownership_type) {
-            'owned'  => 'primary',
+            'owned' => 'primary',
             'leased' => 'info',
             'rented' => 'warning',
-            default  => 'secondary',
+            default => 'secondary',
         };
     }
 
     public function getCriticalityBadgeAttribute(): string
     {
         return match ($this->criticality_level) {
-            'high'   => 'danger',
+            'high' => 'danger',
             'medium' => 'warning',
-            'low'    => 'success',
-            default  => 'secondary',
+            'low' => 'success',
+            default => 'secondary',
         };
     }
 
     public function getIsWarrantyExpiringSoonAttribute(): bool
     {
-        if (!$this->warranty_end) return false;
+        if (! $this->warranty_end) {
+            return false;
+        }
+
         return $this->warranty_end->isBetween(now(), now()->addDays(30));
     }
 
     public function getIsWarrantyExpiredAttribute(): bool
     {
-        if (!$this->warranty_end) return false;
+        if (! $this->warranty_end) {
+            return false;
+        }
+
         return $this->warranty_end->isPast();
     }
 
     public function getWarrantyStatusAttribute(): string
     {
-        if (!$this->warranty_end) return 'none';
-        if ($this->warranty_end->isPast()) return 'expired';
-        if ($this->warranty_end->isBetween(now(), now()->addDays(30))) return 'expiring_soon';
+        if (! $this->warranty_end) {
+            return 'none';
+        }
+        if ($this->warranty_end->isPast()) {
+            return 'expired';
+        }
+        if ($this->warranty_end->isBetween(now(), now()->addDays(30))) {
+            return 'expiring_soon';
+        }
+
         return 'active';
     }
 
     public function getWarrantyStatusColorAttribute(): string
     {
         return match ($this->warranty_status) {
-            'active'        => 'success',
+            'active' => 'success',
             'expiring_soon' => 'warning',
-            'expired'       => 'danger',
-            default         => 'secondary',
+            'expired' => 'danger',
+            default => 'secondary',
         };
     }
 
     public function getWarrantyStatusLabelAttribute(): string
     {
         return match ($this->warranty_status) {
-            'active'        => 'Active',
+            'active' => 'Active',
             'expiring_soon' => 'Expiring Soon',
-            'expired'       => 'Expired',
-            default         => 'No Warranty',
+            'expired' => 'Expired',
+            default => 'No Warranty',
         };
     }
 
@@ -335,24 +349,31 @@ class Asset extends Model
         if ($this->current_book_value !== null) {
             return (float) $this->current_book_value;
         }
-        if (!$this->purchase_cost || !$this->depreciation_rate) {
+        if (! $this->purchase_cost || (! $this->depreciation_rate && ! ($this->depreciation_method === 'straight_line' && $this->useful_life_years))) {
             return (float) $this->purchase_cost;
         }
         $startDate = $this->depreciation_start_date ?? $this->purchase_date;
-        if (!$startDate) return (float) $this->purchase_cost;
+        if (! $startDate) {
+            return (float) $this->purchase_cost;
+        }
 
-        $years = $startDate->diffInYears(now());
+        $years = max(0, $startDate->diffInYears(now(), false));
         if ($this->depreciation_method === 'straight_line' && $this->useful_life_years) {
             $annualDep = ($this->purchase_cost - ($this->salvage_value ?? 0)) / $this->useful_life_years;
+
             return max((float) ($this->salvage_value ?? 0), round($this->purchase_cost - ($annualDep * $years), 2));
         }
         $depreciatedValue = $this->purchase_cost * pow(1 - ($this->depreciation_rate / 100), $years);
+
         return max((float) ($this->salvage_value ?? 0), round($depreciatedValue, 2));
     }
 
     public function getAgeInMonthsAttribute(): ?int
     {
-        if (!$this->purchase_date) return null;
+        if (! $this->purchase_date) {
+            return null;
+        }
+
         return (int) $this->purchase_date->diffInMonths(now());
     }
 
@@ -382,8 +403,17 @@ class Asset extends Model
 
     public static function generateAssetCode(): string
     {
-        $latest = self::withTrashed()->orderBy('id', 'desc')->first();
-        $number = $latest ? ((int) str_replace('AST-', '', $latest->asset_code)) + 1 : 1;
-        return 'AST-' . str_pad($number, 6, '0', STR_PAD_LEFT);
+        $maxNumber = self::withTrashed()
+            ->where('asset_code', 'like', 'AST-%')
+            ->pluck('asset_code')
+            ->reduce(function (int $max, string $code): int {
+                if (preg_match('/^AST-(\d+)$/', $code, $matches)) {
+                    return max($max, (int) $matches[1]);
+                }
+
+                return $max;
+            }, 0);
+
+        return 'AST-'.str_pad((string) ($maxNumber + 1), 6, '0', STR_PAD_LEFT);
     }
 }

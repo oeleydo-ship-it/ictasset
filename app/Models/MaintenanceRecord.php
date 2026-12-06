@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Model;
 
 class MaintenanceRecord extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace;
+    use BelongsToWorkspace;
 
     public const TYPES = [
         'preventive', 'corrective', 'repair', 'inspection',
@@ -47,20 +48,20 @@ class MaintenanceRecord extends Model
     ];
 
     protected $casts = [
-        'start_date'      => 'date',
-        'due_date'         => 'date',
-        'end_date'         => 'date',
-        'completion_date'  => 'date',
-        'cost'             => 'decimal:2',
-        'downtime_hours'   => 'decimal:2',
-        'warranty_claim'   => 'boolean',
+        'start_date' => 'date',
+        'due_date' => 'date',
+        'end_date' => 'date',
+        'completion_date' => 'date',
+        'cost' => 'decimal:2',
+        'downtime_hours' => 'decimal:2',
+        'warranty_claim' => 'boolean',
     ];
 
     // ── Relationships ────────────────────────────────────────────
 
     public function asset()
     {
-        return $this->belongsTo(Asset::class);
+        return $this->belongsTo(Asset::class)->withTrashed();
     }
 
     public function createdByUser()
@@ -93,12 +94,12 @@ class MaintenanceRecord extends Model
     {
         return match ($this->status) {
             'scheduled' => 'secondary',
-            'pending'   => 'warning',
-            'ongoing'   => 'info',
+            'pending' => 'warning',
+            'ongoing' => 'info',
             'completed' => 'success',
             'cancelled' => 'dark',
-            'on_hold'   => 'warning',
-            default     => 'secondary',
+            'on_hold' => 'warning',
+            default => 'secondary',
         };
     }
 
@@ -106,10 +107,10 @@ class MaintenanceRecord extends Model
     {
         return match ($this->priority) {
             'critical' => 'danger',
-            'high'     => 'warning',
-            'medium'   => 'info',
-            'low'      => 'secondary',
-            default    => 'secondary',
+            'high' => 'warning',
+            'medium' => 'info',
+            'low' => 'secondary',
+            default => 'secondary',
         };
     }
 
@@ -120,8 +121,13 @@ class MaintenanceRecord extends Model
 
     public function getIsOverdueAttribute(): bool
     {
-        if (!$this->due_date) return false;
-        if (in_array($this->status, ['completed', 'cancelled'])) return false;
+        if (! $this->due_date) {
+            return false;
+        }
+        if (in_array($this->status, ['completed', 'cancelled'])) {
+            return false;
+        }
+
         return $this->due_date->isPast();
     }
 

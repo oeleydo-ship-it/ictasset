@@ -144,7 +144,7 @@
                         <input type="file" name="image" class="form-control @error('image') is-invalid @enderror" accept="image/*">
                         @error('image')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         @if(isset($asset_model) && $asset_model->image)
-                            <div class="mt-2"><img src="{{ Storage::url($asset_model->image) }}" alt="" style="max-height:60px" class="rounded"></div>
+                            <div class="mt-2"><img src="{{ Storage::disk('public')->url($asset_model->image) }}" alt="" style="max-height:60px" class="rounded"></div>
                         @endif
                     </div>
                     <div class="col-md-6">
@@ -152,7 +152,7 @@
                         <input type="file" name="datasheet" class="form-control @error('datasheet') is-invalid @enderror" accept=".pdf,.doc,.docx,.xls,.xlsx">
                         @error('datasheet')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         @if(isset($asset_model) && $asset_model->datasheet)
-                            <div class="mt-2"><a href="{{ Storage::url($asset_model->datasheet) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>View Datasheet</a></div>
+                            <div class="mt-2"><a href="{{ Storage::disk('public')->url($asset_model->datasheet) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>View Datasheet</a></div>
                         @endif
                     </div>
                 </div>

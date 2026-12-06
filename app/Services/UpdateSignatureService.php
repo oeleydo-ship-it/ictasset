@@ -10,7 +10,7 @@ class UpdateSignatureService
 {
     public function checksumForFile(string $filePath): string
     {
-        if (!File::exists($filePath)) {
+        if (! File::exists($filePath)) {
             throw new RuntimeException('Update package file not found.');
         }
 
@@ -21,14 +21,14 @@ class UpdateSignatureService
     {
         $privateKey = openssl_pkey_get_private($this->getPrivateKey());
 
-        if (!$privateKey) {
+        if (! $privateKey) {
             throw new RuntimeException('Unable to load the update signing private key.');
         }
 
         $signature = '';
         $payload = $this->signaturePayload($product, $version, $checksum);
 
-        if (!openssl_sign($payload, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
+        if (! openssl_sign($payload, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
             throw new RuntimeException('Unable to sign the update release.');
         }
 
@@ -39,7 +39,7 @@ class UpdateSignatureService
     {
         $publicKey = openssl_pkey_get_public($this->getVerificationPublicKey());
 
-        if (!$publicKey) {
+        if (! $publicKey) {
             throw new RuntimeException('Unable to load the update signing public key.');
         }
 
@@ -57,7 +57,7 @@ class UpdateSignatureService
     {
         $actualChecksum = $this->checksumForFile($filePath);
 
-        if (!hash_equals(strtolower($expectedChecksum), strtolower($actualChecksum))) {
+        if (! hash_equals(strtolower($expectedChecksum), strtolower($actualChecksum))) {
             return [
                 'valid' => false,
                 'checksum' => $actualChecksum,
@@ -65,7 +65,7 @@ class UpdateSignatureService
             ];
         }
 
-        if (!$this->verifyRelease($product, $version, $actualChecksum, $signature)) {
+        if (! $this->verifyRelease($product, $version, $actualChecksum, $signature)) {
             return [
                 'valid' => false,
                 'checksum' => $actualChecksum,
@@ -85,7 +85,7 @@ class UpdateSignatureService
         $this->ensureKeyPairExists();
 
         $publicKeyPath = config('version.public_key_path');
-        if (!File::exists($publicKeyPath)) {
+        if (! File::exists($publicKeyPath)) {
             throw new RuntimeException('Update signing public key file is missing.');
         }
 
@@ -97,7 +97,7 @@ class UpdateSignatureService
         $this->ensureKeyPairExists();
 
         $privateKeyPath = config('version.private_key_path');
-        if (!File::exists($privateKeyPath)) {
+        if (! File::exists($privateKeyPath)) {
             throw new RuntimeException('Update signing private key file is missing.');
         }
 
@@ -130,7 +130,7 @@ class UpdateSignatureService
 
     public function getPublicKeyFingerprintOrNull(): ?string
     {
-        if (!$this->hasPublicKey()) {
+        if (! $this->hasPublicKey()) {
             return null;
         }
 
@@ -139,7 +139,7 @@ class UpdateSignatureService
 
     public function getPublicKeyOrNull(): ?string
     {
-        if (!$this->hasPublicKey()) {
+        if (! $this->hasPublicKey()) {
             return null;
         }
 
@@ -178,19 +178,19 @@ class UpdateSignatureService
     public function importTrustedPublicKey(string $publicKey): string
     {
         $trustedPublicKeyPath = config('version.trusted_public_key_path');
-        if (!$trustedPublicKeyPath) {
+        if (! $trustedPublicKeyPath) {
             throw new RuntimeException('Trusted public key path is not configured.');
         }
-
-        File::ensureDirectoryExists(dirname($trustedPublicKeyPath));
-        File::put($trustedPublicKeyPath, trim($publicKey) . PHP_EOL);
 
         $fingerprint = hash('sha256', $this->normalizePem($publicKey));
         $expectedFingerprint = config('version.public_key_fingerprint');
 
-        if ($expectedFingerprint && !hash_equals(strtolower($expectedFingerprint), strtolower($fingerprint))) {
+        if ($expectedFingerprint && ! hash_equals(strtolower($expectedFingerprint), strtolower($fingerprint))) {
             throw new RuntimeException('Trusted public key fingerprint mismatch.');
         }
+
+        File::ensureDirectoryExists(dirname($trustedPublicKeyPath));
+        File::put($trustedPublicKeyPath, trim($publicKey).PHP_EOL);
 
         return $fingerprint;
     }
@@ -198,23 +198,23 @@ class UpdateSignatureService
     public function fetchTrustedPublicKeyFromServer(?string $url = null): string
     {
         $endpoint = $url ?: config('version.public_key_url');
-        if (!$endpoint) {
+        if (! $endpoint) {
             throw new RuntimeException('Public key URL is not configured.');
         }
 
         $response = Http::timeout(15)->get($endpoint);
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             throw new RuntimeException('Unable to fetch the update public key from the remote server.');
         }
 
         $data = $response->json();
-        if (!is_array($data) || empty($data['public_key'])) {
+        if (! is_array($data) || empty($data['public_key'])) {
             throw new RuntimeException('Remote public key response is invalid.');
         }
 
         $fingerprint = $this->importTrustedPublicKey($data['public_key']);
 
-        if (!empty($data['fingerprint']) && !hash_equals(strtolower($data['fingerprint']), strtolower($fingerprint))) {
+        if (! empty($data['fingerprint']) && ! hash_equals(strtolower($data['fingerprint']), strtolower($fingerprint))) {
             throw new RuntimeException('Remote public key fingerprint mismatch.');
         }
 
@@ -238,7 +238,7 @@ class UpdateSignatureService
             'private_key_type' => OPENSSL_KEYTYPE_RSA,
         ]);
 
-        if (!$resource) {
+        if (! $resource) {
             throw new RuntimeException('Unable to generate the update signing key pair. Please ensure the OpenSSL PHP extension is enabled and the signing key storage path is writable.');
         }
 
@@ -246,7 +246,7 @@ class UpdateSignatureService
         openssl_pkey_export($resource, $privateKey);
         $details = openssl_pkey_get_details($resource);
 
-        if (!isset($details['key'])) {
+        if (! isset($details['key'])) {
             throw new RuntimeException('Unable to export the update signing public key.');
         }
 

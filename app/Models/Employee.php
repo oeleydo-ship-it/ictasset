@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Employee extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'workspace_id',
@@ -33,11 +34,12 @@ class Employee extends Model
 
     protected $casts = [
         'joining_date' => 'date',
-        'end_date'     => 'date',
-        'is_active'    => 'boolean',
+        'end_date' => 'date',
+        'is_active' => 'boolean',
     ];
 
     public const STATUSES = ['active', 'inactive', 'on_leave', 'resigned', 'terminated'];
+
     public const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract', 'intern'];
 
     // ─── Relationships ────────────────────────────────────────────
@@ -84,12 +86,15 @@ class Employee extends Model
 
     public function licenseAssignments()
     {
-        return $this->hasMany(LicenseAssignment::class);
+        return $this->hasMany(SoftwareLicenseAssignment::class, 'assignment_target_id')
+            ->where('assignment_target_type', 'employee');
     }
 
     public function activeLicenseAssignments()
     {
-        return $this->hasMany(LicenseAssignment::class)->whereNull('revoked_date');
+        return $this->hasMany(SoftwareLicenseAssignment::class, 'assignment_target_id')
+            ->where('assignment_target_type', 'employee')
+            ->where('status', 'assigned');
     }
 
     public function stockTransactions()
@@ -104,6 +109,7 @@ class Employee extends Model
         if ($this->first_name || $this->last_name) {
             return trim(collect([$this->first_name, $this->middle_name, $this->last_name])->filter()->implode(' '));
         }
+
         return $this->name ?? '';
     }
 
@@ -115,31 +121,32 @@ class Employee extends Model
     public function getInitialsAttribute(): string
     {
         $words = explode(' ', $this->display_name);
-        $initials = collect($words)->take(2)->map(fn($w) => strtoupper(substr($w, 0, 1)))->implode('');
+        $initials = collect($words)->take(2)->map(fn ($w) => strtoupper(substr($w, 0, 1)))->implode('');
+
         return $initials ?: '?';
     }
 
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status ?? 'active') {
-            'active'     => 'success',
-            'inactive'   => 'secondary',
-            'on_leave'   => 'warning',
-            'resigned'   => 'dark',
+            'active' => 'success',
+            'inactive' => 'secondary',
+            'on_leave' => 'warning',
+            'resigned' => 'dark',
             'terminated' => 'danger',
-            default      => 'secondary',
+            default => 'secondary',
         };
     }
 
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status ?? 'active') {
-            'active'     => 'Active',
-            'inactive'   => 'Inactive',
-            'on_leave'   => 'On Leave',
-            'resigned'   => 'Resigned',
+            'active' => 'Active',
+            'inactive' => 'Inactive',
+            'on_leave' => 'On Leave',
+            'resigned' => 'Resigned',
             'terminated' => 'Terminated',
-            default      => ucfirst($this->status ?? 'active'),
+            default => ucfirst($this->status ?? 'active'),
         };
     }
 
@@ -148,9 +155,9 @@ class Employee extends Model
         return match ($this->employment_type ?? 'full_time') {
             'full_time' => 'Full Time',
             'part_time' => 'Part Time',
-            'contract'  => 'Contract',
-            'intern'    => 'Intern',
-            default     => ucfirst($this->employment_type ?? 'full_time'),
+            'contract' => 'Contract',
+            'intern' => 'Intern',
+            default => ucfirst($this->employment_type ?? 'full_time'),
         };
     }
 

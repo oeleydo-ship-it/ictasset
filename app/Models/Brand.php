@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Brand extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     public const STATUSES = ['active', 'inactive', 'archived'];
 
@@ -28,6 +29,7 @@ class Brand extends Model
     {
         static::saving(function (Brand $brand) {
             // Keep is_active in sync with status for backward compatibility
+            $brand->status ??= 'active';
             $brand->is_active = $brand->status === 'active';
         });
     }

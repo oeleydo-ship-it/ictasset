@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class RegisterController extends Controller
@@ -43,7 +44,7 @@ class RegisterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'plan_id' => ['nullable', 'exists:plans,id'],
+            'plan_id' => ['nullable', Rule::exists('plans', 'id')->where('is_active', true)],
         ]);
 
         $user = DB::transaction(function () use ($validated) {
@@ -57,8 +58,10 @@ class RegisterController extends Controller
             ]);
 
             $plan = ! empty($validated['plan_id'])
-                ? Plan::find($validated['plan_id'])
+                ? Plan::where('is_active', true)->find($validated['plan_id'])
                 : Plan::where('is_free', true)->where('is_active', true)->first();
+
+            $trialDays = $plan?->trial_days ?? 14;
 
             $workspace = Workspace::create([
                 'name' => $validated['workspace_name'],
@@ -66,7 +69,7 @@ class RegisterController extends Controller
                 'email' => $validated['email'],
                 'owner_id' => $user->id,
                 'status' => $plan && $plan->is_free ? 'active' : 'trial',
-                'trial_ends_at' => now()->addDays($plan?->trial_days ?: 14),
+                'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays) : null,
             ]);
 
             $user->workspaces()->attach($workspace->id, ['role' => 'owner']);
@@ -84,7 +87,7 @@ class RegisterController extends Controller
                     'status' => $plan->is_free ? 'active' : 'trialing',
                     'billing_cycle' => 'monthly',
                     'starts_at' => now(),
-                    'trial_ends_at' => now()->addDays($plan->trial_days ?: 14),
+                    'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays) : null,
                     'ends_at' => now()->addMonth(),
                 ]);
             }

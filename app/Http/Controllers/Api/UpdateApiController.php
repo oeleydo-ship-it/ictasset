@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\UpdateRelease;
-use App\Services\UpdateSignatureService;
 use App\Services\UpdateService;
+use App\Services\UpdateSignatureService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -14,11 +14,20 @@ class UpdateApiController extends Controller
 {
     public function publicKey(UpdateSignatureService $signatureService)
     {
+        $publicKey = $signatureService->getPublicKeyOrNull();
+        $fingerprint = $signatureService->getPublicKeyFingerprintOrNull();
+
+        if (! $publicKey || ! $fingerprint) {
+            return response()->json([
+                'message' => 'Update signing public key is not initialized.',
+            ], 503);
+        }
+
         return response()->json([
             'product' => config('version.product'),
             'channel' => config('version.channel'),
-            'fingerprint' => $signatureService->getPublicKeyFingerprint(),
-            'public_key' => $signatureService->getPublicKey(),
+            'fingerprint' => $fingerprint,
+            'public_key' => $publicKey,
         ]);
     }
 
@@ -33,7 +42,7 @@ class UpdateApiController extends Controller
             'channel' => 'nullable|string|max:50',
         ]);
 
-        if (!$this->licenseIsValid($data['license_key'] ?? null)) {
+        if (! $this->licenseIsValid($data['license_key'] ?? null)) {
             return response()->json([
                 'update_available' => false,
                 'error' => 'License key is invalid for the update API.',
@@ -58,7 +67,7 @@ class UpdateApiController extends Controller
             })
             ->first();
 
-        if (!$release) {
+        if (! $release) {
             return response()->json([
                 'update_available' => false,
                 'latest_version' => $currentVersion,
@@ -110,7 +119,7 @@ class UpdateApiController extends Controller
 
     public function uploadRelease(Request $request, UpdateService $updater)
     {
-        if (!$this->releaseApiTokenIsValid($request)) {
+        if (! $this->releaseApiTokenIsValid($request)) {
             return response()->json([
                 'message' => 'Unauthorized release publishing request.',
             ], 401);
@@ -167,13 +176,13 @@ class UpdateApiController extends Controller
 
     protected function licenseIsValid(?string $licenseKey): bool
     {
-        if (!config('version.api_require_license')) {
+        if (! config('version.api_require_license')) {
             return true;
         }
 
         $allowedKeys = config('version.api_allowed_license_keys', []);
 
-        if (!$licenseKey || empty($allowedKeys)) {
+        if (! $licenseKey || empty($allowedKeys)) {
             return false;
         }
 

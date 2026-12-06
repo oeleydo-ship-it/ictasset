@@ -1,0 +1,24 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Allow Let's Encrypt / AutoSSL domain validation
+    RewriteCond %{REQUEST_URI} ^/\.well-known/ [NC]
+    RewriteRule ^ - [L]
+
+    # Block direct web access to dotfiles and sensitive files/directories
+    RewriteRule ^\. - [F,L]
+    RewriteRule ^(?:app|bootstrap|config|database|docs|node_modules|promo-site|resources|routes|storage|tests|vendor)(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:artisan|boost\.json|composer\.json|composer\.lock|package\.json|package-lock\.json|phpunit\.xml|README\.md|update\.json|vite\.config\.js|AGENTS\.md|LICENSE)$ - [F,L,NC]
+
+    # Forward all other requests to the public front controller
+    RewriteCond %{REQUEST_URI} !^/public/ [NC]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Options -Indexes
+</IfModule>

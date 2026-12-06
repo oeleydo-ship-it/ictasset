@@ -23,7 +23,9 @@
                     <li><a class="dropdown-item" href="{{ route('maintenance.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            <a href="{{ route('maintenance.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Record</a>
+            @if(auth()->user()?->hasPermission('maintenance.create'))
+                <a href="{{ route('maintenance.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Record</a>
+            @endif
         </div>
     </div>
 
@@ -126,8 +128,12 @@
                     @forelse($records as $r)
                         <tr class="{{ $r->is_overdue ? 'table-danger' : '' }}">
                             <td>
-                                <a href="{{ route('assets.show', $r->asset) }}" class="fw-medium text-decoration-none">{{ $r->asset->name }}</a>
-                                <br><small class="text-muted font-monospace">{{ $r->asset->asset_code }}</small>
+                                @if($r->asset && !$r->asset->trashed())
+                                    <a href="{{ route('assets.show', $r->asset) }}" class="fw-medium text-decoration-none">{{ $r->asset->name }}</a>
+                                @else
+                                    <span class="fw-medium text-muted">{{ $r->asset?->name ?? 'Deleted Asset' }}</span>
+                                @endif
+                                <br><small class="text-muted font-monospace">{{ $r->asset?->asset_code ?? '-' }}</small>
                             </td>
                             <td><small>{{ $r->title ?? '-' }}</small></td>
                             <td><small>{{ $r->type_label }}</small></td>
@@ -151,14 +157,18 @@
                             <td><span class="badge bg-{{ $r->status_badge }}">{{ ucfirst(str_replace('_',' ',$r->status)) }}</span></td>
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('maintenance.show', $r) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                                <a href="{{ route('maintenance.edit', $r) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
-                                @if(in_array($r->status, ['scheduled','pending','ongoing','on_hold']))
+                                @if(auth()->user()?->hasPermission('maintenance.edit'))
+                                    <a href="{{ route('maintenance.edit', $r) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                @endif
+                                @if(in_array($r->status, ['scheduled','pending','ongoing','on_hold']) && auth()->user()?->hasPermission('maintenance.complete'))
                                     <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#completeModal{{ $r->id }}" title="Complete"><i class="bi bi-check-lg"></i></button>
                                 @endif
-                                <form method="POST" action="{{ route('maintenance.destroy', $r) }}" class="d-inline" onsubmit="return confirm('Delete this record?')">
-                                    @csrf @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
-                                </form>
+                                @if(auth()->user()?->hasPermission('maintenance.delete'))
+                                    <form method="POST" action="{{ route('maintenance.destroy', $r) }}" class="d-inline" onsubmit="return confirm('Delete this record?')">
+                                        @csrf @method('DELETE')
+                                        <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -190,7 +200,7 @@
                         @csrf
                         <div class="modal-body">
                             <div class="alert alert-info py-2 mb-3">
-                                <strong>{{ $r->asset->asset_code }}</strong> — {{ $r->asset->name }}<br>
+                                <strong>{{ $r->asset?->asset_code ?? '-' }}</strong> — {{ $r->asset?->name ?? 'Deleted Asset' }}<br>
                                 <small>{{ $r->type_label }} · Started {{ $r->start_date->format('M d, Y') }}</small>
                             </div>
                             <div class="row g-3">

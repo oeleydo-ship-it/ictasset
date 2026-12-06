@@ -45,7 +45,8 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Needed By Date</label>
-                        <input type="date" name="needed_by_date" class="form-control" value="{{ old('needed_by_date', $itemRequest->needed_by_date?->format('Y-m-d')) }}">
+                        <input type="date" name="needed_by_date" class="form-control @error('needed_by_date') is-invalid @enderror" value="{{ old('needed_by_date', $itemRequest->needed_by_date?->format('Y-m-d')) }}">
+                        @error('needed_by_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Department</label>
@@ -80,7 +81,7 @@
                     <div class="col-md-6">
                         <label class="form-label">Attachment</label>
                         @if($itemRequest->attachment)
-                            <div class="mb-1"><small class="text-muted">Current: <a href="{{ Storage::url($itemRequest->attachment) }}" target="_blank">View</a></small></div>
+                            <div class="mb-1"><small class="text-muted">Current: <a href="{{ Storage::disk('public')->url($itemRequest->attachment) }}" target="_blank">View</a></small></div>
                         @endif
                         <input type="file" name="attachment" class="form-control">
                         <div class="form-text">Upload to replace current. Max 5MB.</div>
@@ -100,6 +101,11 @@
                 </div>
 
                 @error('items') <div class="alert alert-danger py-2 small">{{ $message }}</div> @enderror
+                @foreach($errors->get('items.*') as $messages)
+                    @foreach($messages as $message)
+                        <div class="alert alert-danger py-2 small">{{ $message }}</div>
+                    @endforeach
+                @endforeach
 
                 <div id="itemsContainer">
                     {{-- Existing items will be pre-loaded by JS --}}
@@ -315,14 +321,32 @@
                 });
         }
 
+        function refreshModels(row, preselectModelId) {
+            const type = row.querySelector('.item-type-select').value;
+            const modelSelect = row.querySelector('.item-model');
+            if (type !== 'asset' || !modelSelect) return;
+
+            const categoryId = row.querySelector('.item-category').value;
+            const brandId = row.querySelector('.item-brand').value;
+            let url = optionsUrl + '?type=asset';
+            if (categoryId) url += '&category_id=' + encodeURIComponent(categoryId);
+            if (brandId) url += '&brand_id=' + encodeURIComponent(brandId);
+
+            fetch(url)
+                .then(r => r.json())
+                .then(data => populateSelect(modelSelect, data.models || [], 'Any Model', preselectModelId));
+        }
+
         function wireItemLoading(row) {
             row.querySelector('.item-type-select').addEventListener('change', function() {
                 loadOptions(row);
             });
             row.querySelector('.item-category').addEventListener('change', function() {
+                refreshModels(row);
                 loadSpecificItems(row);
             });
             row.querySelector('.item-brand').addEventListener('change', function() {
+                refreshModels(row);
                 loadSpecificItems(row);
             });
         }
@@ -338,7 +362,8 @@
         addBtn.addEventListener('click', function() { addItemRow(); });
 
         // Pre-load existing items
-        const existingItems = @json($itemRequest->items->toArray());
+        @php($initialItems = old('items', $itemRequest->items->toArray()))
+        const existingItems = @json(is_array($initialItems) ? array_values($initialItems) : []);
         if (existingItems.length > 0) {
             existingItems.forEach(function(item) { addItemRow(item); });
         } else {

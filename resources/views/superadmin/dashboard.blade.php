@@ -6,19 +6,20 @@
         <p class="text-muted mb-0">Workspaces, users, subscriptions, and revenue at a glance.</p>
     </div>
 
+    @php $cur = $currency ?? 'USD'; @endphp
     <div class="row g-3 mb-4">
         @foreach([
             ['Workspaces', $stats['workspaces'], 'primary'],
             ['Active', $stats['active_workspaces'], 'success'],
-            ['Trials', $stats['trial_workspaces'], 'info'],
+            ['Trials (Expiring 7d: '.($stats['expiring_trials'] ?? 0).')', $stats['trial_workspaces'], 'info'],
             ['Users', $stats['users'], 'dark'],
-            ['Monthly MRR', number_format($stats['mrr'], 2), 'warning'],
-            ['Paid invoices', number_format($stats['paid_invoices'], 2), 'success'],
+            ['Monthly MRR', $cur.' '.number_format((float) $stats['mrr'], 2), 'warning'],
+            ['Paid invoices', $cur.' '.number_format((float) $stats['paid_invoices'], 2), 'success'],
         ] as [$label, $value, $color])
             <div class="col-6 col-md-4 col-xl-2">
                 <div class="card text-center h-100">
                     <div class="card-body p-3">
-                        <div class="fw-bold fs-4 text-{{ $color }}">{{ $value }}</div>
+                        <div class="fw-bold fs-5 text-{{ $color }}">{{ $value }}</div>
                         <small class="text-muted">{{ $label }}</small>
                     </div>
                 </div>
@@ -32,16 +33,17 @@
                 <div class="card-header bg-white fw-semibold">Recent workspaces</div>
                 <div class="table-responsive">
                     <table class="table table-hover mb-0">
-                        <thead><tr><th>Name</th><th>Owner</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Name</th><th>Owner</th><th>Plan</th><th>Status</th></tr></thead>
                         <tbody>
                             @forelse($recentWorkspaces as $workspace)
                                 <tr>
                                     <td><a href="{{ route('superadmin.workspaces.show', $workspace) }}">{{ $workspace->name }}</a></td>
                                     <td>{{ $workspace->owner?->name ?? '—' }}</td>
+                                    <td>{{ $workspace->activePlan()?->name ?? '—' }}</td>
                                     <td><span class="badge bg-{{ $workspace->status_badge }}">{{ ucfirst($workspace->status) }}</span></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="text-muted text-center py-3">No workspaces yet.</td></tr>
+                                <tr><td colspan="4" class="text-muted text-center py-3">No workspaces yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -59,7 +61,7 @@
                                 <tr>
                                     <td><a href="{{ route('superadmin.invoices.show', $invoice) }}">{{ $invoice->number }}</a></td>
                                     <td>{{ $invoice->workspace?->name }}</td>
-                                    <td>{{ $invoice->currency }} {{ number_format($invoice->total, 2) }}</td>
+                                    <td>{{ $invoice->currency }} {{ number_format((float) $invoice->total, 2) }}</td>
                                     <td><span class="badge bg-{{ $invoice->status_badge }}">{{ ucfirst($invoice->status) }}</span></td>
                                 </tr>
                             @empty

@@ -9,90 +9,74 @@
 @section('content')
 
     <div class="text-center mb-4">
-        <div class="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
-            <i class="bi bi-check-circle-fill text-success" style="font-size: 2.5rem;"></i>
+        <div class="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 rounded-circle mb-3" style="width: 72px; height: 72px;">
+            <i class="bi bi-check-circle-fill text-success" style="font-size: 2.25rem;"></i>
         </div>
         <h4 class="fw-bold">Installation Successful!</h4>
-        <p class="text-muted">ICT Asset Management has been installed and configured.</p>
+        <p class="text-muted small mb-0">
+            ICT Asset Management is ready in <strong>{{ ($deploymentMode ?? 'single') === 'saas' ? 'Multi-Tenant SaaS' : 'Single Company' }}</strong> mode
+            ({{ $envSummary['panel']['name'] ?? 'Server' }}).
+        </p>
     </div>
 
-    {{-- Storage Symlink Status --}}
+    {{-- Media & Symlink Delivery Status --}}
     @php
-        $symlinkOk = file_exists(public_path('storage')) && is_link(public_path('storage'));
+        $symlinkOk = $mediaStatus['symlink_active'] ?? (file_exists(public_path('storage')) && is_link(public_path('storage')));
     @endphp
-    @if(! $symlinkOk)
-    <div class="alert alert-warning border-0 mb-4 py-3 small" role="alert">
-        <div class="d-flex align-items-start gap-2">
-            <i class="bi bi-exclamation-triangle-fill text-warning mt-1 flex-shrink-0"></i>
+    @if($symlinkOk)
+        <div class="alert alert-success border-0 mb-3 py-2 small d-flex align-items-center gap-2">
+            <i class="bi bi-link-45deg flex-shrink-0"></i>
+            <span><strong>Storage symlink &amp; /media delivery are active.</strong> Logos, avatars, and uploaded files will render cleanly.</span>
+        </div>
+    @else
+        <div class="alert alert-info border-0 mb-3 py-2 small d-flex align-items-start gap-2">
+            <i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>
             <div>
-                <strong>Storage symlink not found.</strong>
-                Images and uploaded files may not display until you run:<br>
-                <code class="bg-white px-2 py-1 rounded d-inline-block mt-1">php artisan storage:link --force</code><br>
-                <span class="text-muted mt-1 d-block">On shared nginx hosts, see <code>docs/nginx.conf</code> for the <code>alias</code> directive fix.</span>
+                <strong>Built-in <code>/media</code> file delivery is active.</strong>
+                Your host does not have a <code>public/storage</code> symlink{{ ($mediaStatus['symlink_disabled'] ?? false) ? ' (symlink() is disabled by host)' : '' }}, so uploads are served securely via Laravel's <code>/media</code> route without needing shell access.
             </div>
         </div>
-    </div>
-    @else
-    <div class="alert alert-success border-0 mb-4 py-2 small d-flex align-items-center gap-2" role="alert">
-        <i class="bi bi-link-45deg flex-shrink-0"></i>
-        <span><strong>Storage symlink is active.</strong> Uploaded files and images will display correctly.</span>
-    </div>
     @endif
 
-    <div class="card bg-light border-0 mb-4">
+    {{-- Detected Cron Command --}}
+    <div class="card bg-light border-0 mb-3">
         <div class="card-body py-3">
-            <h6 class="fw-semibold mb-2"><i class="bi bi-shield-check me-1"></i>Security Recommendations</h6>
-            <ul class="small text-muted mb-0" style="padding-left: 1.2rem;">
-                <li>Set <code>APP_DEBUG=false</code> in production</li>
-                <li>Configure your web server to point the document root to the <code>public/</code> directory</li>
-                <li>Run <code>php artisan storage:link --force</code> on the live server after deployment</li>
-                <li>Set up SSL/HTTPS for secure access</li>
-                <li>Configure email settings for notifications</li>
-                <li>Set up scheduled tasks for automated maintenance</li>
-            </ul>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-semibold mb-0 small"><i class="bi bi-clock-history me-1 text-primary"></i>Scheduled Cron Command ({{ $envSummary['panel']['name'] ?? 'Panel' }})</h6>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="copyCronBtn">
+                    <i class="bi bi-clipboard me-1"></i>Copy
+                </button>
+            </div>
+            <code class="d-block bg-white border rounded p-2 small user-select-all" id="cronCommandCode">{{ $cronCommand }}</code>
+            <small class="text-muted d-block mt-1" style="font-size: 11px;">{{ $envSummary['panel']['cron_hint'] ?? 'Run every minute for subscription syncs, warranty/license expiry alerts, and inventory alerts.' }}</small>
         </div>
     </div>
 
+    {{-- Control Panel Setup Guides --}}
     <div class="card bg-light border-0 mb-4">
         <div class="card-body py-3">
-            <h6 class="fw-semibold mb-2"><i class="bi bi-hdd-rack me-1"></i>Panel-Specific Configuration</h6>
+            <h6 class="fw-semibold mb-2 small"><i class="bi bi-hdd-rack me-1"></i>Control Panel Post-Install Guides</h6>
             <div class="accordion accordion-flush" id="panelAccordion">
-                <div class="accordion-item bg-transparent border-0">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed bg-transparent p-1 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#cpanelGuide">
-                            cPanel Setup
-                        </button>
-                    </h2>
-                    <div id="cpanelGuide" class="accordion-collapse collapse" data-bs-parent="#panelAccordion">
-                        <div class="small text-muted py-2" style="font-size: 12px;">
-                            <ol class="mb-0" style="padding-left: 1.2rem;">
-                                <li>In cPanel, go to <strong>Domains</strong> or <strong>Addon Domains</strong></li>
-                                <li>Set Document Root to <code>public_html/your-app/public</code></li>
-                                <li>Or create an <code>.htaccess</code> in root to redirect to <code>public/</code></li>
-                                <li>Set up a Cron Job: <code>* * * * * cd /home/user/public_html/your-app && php artisan schedule:run >> /dev/null 2>&1</code></li>
-                                <li>Use "Select PHP Version" to ensure PHP 8.2+ with required extensions</li>
-                            </ol>
+                @foreach(($panelGuides ?? []) as $guideKey => $guide)
+                    @php $isDetected = ($envSummary['panel']['key'] ?? '') === $guideKey; @endphp
+                    <div class="accordion-item bg-transparent border-0">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button {{ $isDetected ? '' : 'collapsed' }} bg-transparent p-1 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#guide_{{ $guideKey }}">
+                                {{ $guide['title'] }}
+                                @if($isDetected)<span class="badge bg-primary ms-2">Detected</span>@endif
+                            </button>
+                        </h2>
+                        <div id="guide_{{ $guideKey }}" class="accordion-collapse collapse {{ $isDetected ? 'show' : '' }}" data-bs-parent="#panelAccordion">
+                            <div class="small text-muted py-2" style="font-size: 12px;">
+                                <ol class="mb-0" style="padding-left: 1.2rem;">
+                                    @foreach($guide['steps'] as $stepHtml)
+                                        <li>{!! $stepHtml !!}</li>
+                                    @endforeach
+                                </ol>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="accordion-item bg-transparent border-0">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed bg-transparent p-1 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#cloudpanelGuide">
-                            CloudPanel Setup
-                        </button>
-                    </h2>
-                    <div id="cloudpanelGuide" class="accordion-collapse collapse" data-bs-parent="#panelAccordion">
-                        <div class="small text-muted py-2" style="font-size: 12px;">
-                            <ol class="mb-0" style="padding-left: 1.2rem;">
-                                <li>Create a new PHP site in CloudPanel with PHP 8.2+</li>
-                                <li>Set Root Directory to <code>/htdocs/your-app/public</code></li>
-                                <li>CloudPanel auto-configures Nginx; just ensure the root points to <code>public/</code></li>
-                                <li>Database credentials are in <strong>Site → Databases</strong> tab</li>
-                                <li>Add cron via <strong>Site → Cron Jobs</strong>: <code>* * * * * cd /home/user/htdocs/your-app && php8.2 artisan schedule:run</code></li>
-                            </ol>
-                        </div>
-                    </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </div>
@@ -100,5 +84,17 @@
     <a href="{{ url('/login') }}" class="btn btn-primary w-100">
         <i class="bi bi-box-arrow-in-right me-1"></i>Go to Login
     </a>
+
+@push('scripts')
+<script>
+document.getElementById('copyCronBtn')?.addEventListener('click', function () {
+    const code = document.getElementById('cronCommandCode')?.textContent || '';
+    if (navigator.clipboard && code) {
+        navigator.clipboard.writeText(code);
+        this.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied';
+    }
+});
+</script>
+@endpush
 
 @endsection

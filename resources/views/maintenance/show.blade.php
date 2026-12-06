@@ -13,10 +13,12 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            @if(in_array($maintenance->status, ['scheduled','pending','ongoing','on_hold']))
+            @if(in_array($maintenance->status, ['scheduled','pending','ongoing','on_hold']) && auth()->user()?->hasPermission('maintenance.complete'))
                 <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#completeModal"><i class="bi bi-check-lg me-1"></i>Complete</button>
             @endif
-            <a href="{{ route('maintenance.edit', $maintenance) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @if(auth()->user()?->hasPermission('maintenance.edit'))
+                <a href="{{ route('maintenance.edit', $maintenance) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @endif
             <a href="{{ route('maintenance.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
         </div>
     </div>
@@ -30,7 +32,11 @@
                     <div class="detail-row"><span class="detail-label">Title</span><span class="detail-value fw-medium">{{ $maintenance->title }}</span></div>
                 @endif
                 <div class="detail-row"><span class="detail-label">Asset</span><span class="detail-value">
-                    <a href="{{ route('assets.show', $maintenance->asset) }}">{{ $maintenance->asset->asset_code }} — {{ $maintenance->asset->name }}</a>
+                    @if($maintenance->asset && !$maintenance->asset->trashed())
+                        <a href="{{ route('assets.show', $maintenance->asset) }}">{{ $maintenance->asset->asset_code }} — {{ $maintenance->asset->name }}</a>
+                    @else
+                        <span class="text-muted">{{ $maintenance->asset?->asset_code ?? '-' }} — {{ $maintenance->asset?->name ?? 'Deleted Asset' }}</span>
+                    @endif
                 </span></div>
                 <div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">{{ $maintenance->type_label }}</span></div>
                 <div class="detail-row"><span class="detail-label">Priority</span><span class="detail-value">
@@ -104,7 +110,7 @@
                 @endif
                 @if($maintenance->attachment)
                     <div class="detail-row"><span class="detail-label">Attachment</span><span class="detail-value">
-                        <a href="{{ asset('storage/' . $maintenance->attachment) }}" target="_blank"><i class="bi bi-paperclip me-1"></i>{{ basename($maintenance->attachment) }}</a>
+                        <a href="{{ Storage::disk('public')->url($maintenance->attachment) }}" target="_blank"><i class="bi bi-paperclip me-1"></i>{{ basename($maintenance->attachment) }}</a>
                     </span></div>
                 @endif
             </div>
@@ -157,7 +163,7 @@
                     @csrf
                     <div class="modal-body">
                         <div class="alert alert-info py-2 mb-3">
-                            <strong>{{ $maintenance->asset->asset_code }}</strong> — {{ $maintenance->asset->name }}<br>
+                            <strong>{{ $maintenance->asset?->asset_code ?? '-' }}</strong> — {{ $maintenance->asset?->name ?? 'Deleted Asset' }}<br>
                             <small>{{ $maintenance->type_label }} · Started {{ $maintenance->start_date->format('M d, Y') }}</small>
                         </div>
                         <div class="row g-3">

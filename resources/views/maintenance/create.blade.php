@@ -113,6 +113,7 @@
                     </div>
                     <div class="col-md-4">
                         <div class="form-check mt-4">
+                            <input type="hidden" name="warranty_claim" value="0">
                             <input class="form-check-input" type="checkbox" name="warranty_claim" value="1" id="warrantyClaim"
                                 {{ old('warranty_claim', $maintenance->warranty_claim ?? false) ? 'checked' : '' }}>
                             <label class="form-check-label" for="warrantyClaim">Warranty Claim</label>

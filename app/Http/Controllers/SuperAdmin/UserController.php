@@ -69,22 +69,26 @@ class UserController extends Controller
             'role' => ['required', 'in:'.implode(',', User::getRoles())],
         ]);
 
-        $user = User::create([
+        $user = new User([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => $validated['password'],
             'role' => $validated['role'],
             'status' => $validated['status'],
             'is_active' => $validated['status'] === 'active',
-            'is_platform_admin' => $request->boolean('is_platform_admin'),
             'current_workspace_id' => $validated['workspace_id'] ?? null,
         ]);
+        $user->forceFill([
+            'is_platform_admin' => $request->boolean('is_platform_admin'),
+        ])->save();
 
         if (! empty($validated['workspace_id'])) {
             $user->workspaces()->syncWithoutDetaching([
                 $validated['workspace_id'] => ['role' => $request->boolean('is_platform_admin') ? 'admin' : 'member'],
             ]);
         }
+
+        $this->syncRbacRole($user, $validated['role'], $request->boolean('is_platform_admin'));
 
         return redirect()->route('superadmin.users.index')->with('success', 'User created successfully.');
     }
@@ -111,19 +115,22 @@ class UserController extends Controller
             return back()->with('error', 'You cannot remove your own superadmin access.');
         }
 
-        $user->update([
+        $user->fill([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
             'status' => $validated['status'],
             'is_active' => $validated['status'] === 'active',
-            'is_platform_admin' => $request->boolean('is_platform_admin'),
             'current_workspace_id' => $validated['workspace_id'] ?? $user->current_workspace_id,
-        ]);
+        ])->forceFill([
+            'is_platform_admin' => $request->boolean('is_platform_admin'),
+        ])->save();
 
         if (! empty($validated['workspace_id'])) {
             $user->workspaces()->syncWithoutDetaching([$validated['workspace_id'] => ['role' => 'member']]);
         }
+
+        $this->syncRbacRole($user, $validated['role'], $request->boolean('is_platform_admin'));
 
         return redirect()->route('superadmin.users.index')->with('success', 'User updated successfully.');
     }
@@ -137,5 +144,21 @@ class UserController extends Controller
         $user->delete();
 
         return redirect()->route('superadmin.users.index')->with('success', 'User deleted successfully.');
+    }
+
+    private function syncRbacRole(User $user, string $legacyRole, bool $isPlatformAdmin): void
+    {
+        $slug = $isPlatformAdmin ? 'super-admin' : match ($legacyRole) {
+            'admin', 'manager' => 'admin',
+            'it_staff', 'technician' => 'technician',
+            'helpdesk' => 'helpdesk',
+            'viewer' => 'viewer',
+            default => 'employee',
+        };
+
+        $role = Role::where('slug', $slug)->where('is_active', true)->first();
+        if ($role) {
+            $user->roles()->sync([$role->id]);
+        }
     }
 }

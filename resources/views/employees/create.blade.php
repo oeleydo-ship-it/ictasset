@@ -259,6 +259,7 @@
         </div>
 
         {{-- Login Account --}}
+        @if(auth()->user()->isAdmin() || auth()->user()->isSuperAdmin() || auth()->user()->hasRole('admin'))
         <div class="card mb-3">
             <div class="card-header"><i class="bi bi-key me-2"></i>Login Account</div>
             <div class="card-body">
@@ -289,6 +290,8 @@
                 </div>
             </div>
         </div>
+
+        @endif
 
         <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Create Employee</button>

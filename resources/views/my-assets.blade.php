@@ -15,11 +15,11 @@
                             <div class="d-flex align-items-center gap-3 mb-3">
                                 <div class="rounded bg-light p-2"><i class="bi bi-laptop fs-4 text-primary"></i></div>
                                 <div>
-                                    <h6 class="mb-0 fw-bold">{{ $a->asset->name }}</h6>
-                                    <small class="text-muted"><code>{{ $a->asset->asset_code }}</code></small>
+                                    <h6 class="mb-0 fw-bold">{{ $a->asset?->name ?? 'Deleted Asset' }}</h6>
+                                    <small class="text-muted"><code>{{ $a->asset?->asset_code ?? '-' }}</code></small>
                                 </div>
                             </div>
-                            <div class="mb-2"><small class="text-muted">Category:</small> {{ $a->asset->category?->name ?? '-' }}
+                            <div class="mb-2"><small class="text-muted">Category:</small> {{ $a->asset?->category?->name ?? '-' }}
                             </div>
                             <div class="mb-2"><small class="text-muted">Assigned:</small> {{ $a->assigned_date->format('M d, Y') }}
                             </div>

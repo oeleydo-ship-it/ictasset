@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Asset;
-use App\Models\Setting;
 use App\Models\CustomField;
 use App\Models\PlatformSetting;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\MailConfigService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -34,7 +36,7 @@ class SettingController extends Controller
         // Load role privileges from settings
         $rolePrivileges = [];
         foreach ($roles as $role) {
-            $stored = Setting::get('role_privileges_' . $role);
+            $stored = Setting::get('role_privileges_'.$role);
             $rolePrivileges[$role] = $stored ? json_decode($stored, true) : $this->getDefaultPrivileges($role);
         }
 
@@ -67,7 +69,7 @@ class SettingController extends Controller
         $statusLabels = [];
 
         foreach (Asset::STATUSES as $status) {
-            $statusLabels[$status] = trim((string) data_get($validated, 'asset_status_labels.' . $status, ''));
+            $statusLabels[$status] = trim((string) data_get($validated, 'asset_status_labels.'.$status, ''));
         }
 
         Setting::set('app_name', $validated['app_name']);
@@ -84,7 +86,7 @@ class SettingController extends Controller
             ->values()
             ->all();
 
-        if (!count($selectedLabelFields)) {
+        if (! count($selectedLabelFields)) {
             $selectedLabelFields = ['asset_code', 'name', 'serial_number', 'category'];
         }
 
@@ -109,7 +111,7 @@ class SettingController extends Controller
 
     public function updatePlatform(Request $request)
     {
-        abort_unless(auth()->user()?->isPlatformAdmin(), 403);
+        abort_unless(auth()->user()?->isPlatformAdmin() && ! $request->session()->has('impersonator_id'), 403);
 
         $validated = $request->validate([
             'deployment_mode' => ['required', 'in:single,saas'],
@@ -137,7 +139,7 @@ class SettingController extends Controller
             foreach ($modules as $moduleKey => $moduleLabel) {
                 $privileges[$moduleKey] = $request->boolean("privileges.{$role}.{$moduleKey}");
             }
-            Setting::set('role_privileges_' . $role, json_encode($privileges));
+            Setting::set('role_privileges_'.$role, json_encode($privileges));
         }
 
         return redirect()->route('settings.index', ['tab' => 'roles'])->with('success', 'Role privileges updated successfully.');
@@ -158,9 +160,9 @@ class SettingController extends Controller
         $validated['sort_order'] = $validated['sort_order'] ?? 0;
 
         // Store options as JSON for select fields
-        if ($validated['field_type'] === 'select' && !empty($validated['options'])) {
+        if ($validated['field_type'] === 'select' && ! empty($validated['options'])) {
             $opts = array_map('trim', explode("\n", $validated['options']));
-            $validated['options'] = json_encode(array_filter($opts));
+            $validated['options'] = json_encode(array_values(array_filter($opts)));
         } else {
             $validated['options'] = null;
         }
@@ -186,9 +188,9 @@ class SettingController extends Controller
         $validated['is_active'] = $request->boolean('is_active');
         $validated['sort_order'] = $validated['sort_order'] ?? 0;
 
-        if ($validated['field_type'] === 'select' && !empty($validated['options'])) {
+        if ($validated['field_type'] === 'select' && ! empty($validated['options'])) {
             $opts = array_map('trim', explode("\n", $validated['options']));
-            $validated['options'] = json_encode(array_filter($opts));
+            $validated['options'] = json_encode(array_values(array_filter($opts)));
         } else {
             $validated['options'] = null;
         }
@@ -231,7 +233,7 @@ class SettingController extends Controller
         $modules = $this->getModuleList();
         $privileges = [];
         foreach ($modules as $key => $label) {
-            $privileges[$key] = match($role) {
+            $privileges[$key] = match ($role) {
                 'admin' => true,
                 'it_staff' => true,
                 'technician' => in_array($key, ['assets', 'assignments', 'maintenance', 'accessories', 'consumables']),
@@ -239,21 +241,22 @@ class SettingController extends Controller
                 default => false,
             };
         }
+
         return $privileges;
     }
 
     public function updateMail(Request $request)
     {
         $validated = $request->validate([
-            'mail_driver'          => 'required|in:smtp,microsoft365,resend,log',
-            'mail_host'            => 'nullable|string|max:255',
-            'mail_port'            => 'nullable|integer|min:1|max:65535',
-            'mail_username'        => 'nullable|string|max:255',
-            'mail_password'        => 'nullable|string|max:500',
-            'mail_encryption'      => 'nullable|in:tls,ssl,none',
-            'mail_from_address'    => 'nullable|email|max:255',
-            'mail_from_name'       => 'nullable|string|max:255',
-            'mail_resend_api_key'  => 'nullable|string|max:500',
+            'mail_driver' => 'required|in:smtp,microsoft365,resend,log',
+            'mail_host' => 'nullable|string|max:255',
+            'mail_port' => 'nullable|integer|min:1|max:65535',
+            'mail_username' => 'nullable|string|max:255',
+            'mail_password' => 'nullable|string|max:500',
+            'mail_encryption' => 'nullable|in:tls,ssl,none',
+            'mail_from_address' => 'nullable|email|max:255',
+            'mail_from_name' => 'nullable|string|max:255',
+            'mail_resend_api_key' => 'nullable|string|max:500',
         ]);
 
         Setting::set('mail_driver', $validated['mail_driver']);
@@ -266,12 +269,12 @@ class SettingController extends Controller
             Setting::set('mail_username', $validated['mail_username'] ?? '');
             Setting::set('mail_encryption', $validated['mail_encryption'] ?? 'tls');
 
-            if (!empty($validated['mail_password'])) {
+            if (! empty($validated['mail_password'])) {
                 Setting::set('mail_password', encrypt($validated['mail_password']));
             }
         }
 
-        if ($validated['mail_driver'] === 'resend' && !empty($validated['mail_resend_api_key'])) {
+        if ($validated['mail_driver'] === 'resend' && ! empty($validated['mail_resend_api_key'])) {
             Setting::set('mail_resend_api_key', encrypt($validated['mail_resend_api_key']));
         }
 
@@ -284,6 +287,11 @@ class SettingController extends Controller
             'test_email' => 'required|email',
         ]);
 
+        $appliedWorkspaceMail = MailConfigService::applyForWorkspace();
+        if (PlatformSetting::isSaas() && ! $appliedWorkspaceMail) {
+            return back()->with('error', 'Configure and save your workspace email settings before sending a test email.');
+        }
+
         try {
             $appName = Setting::get('app_name', config('app.name'));
 
@@ -291,13 +299,15 @@ class SettingController extends Controller
                 "This is a test email from {$appName}.\n\nIf you received this message, your email configuration is working correctly.",
                 function ($message) use ($request, $appName) {
                     $message->to($request->test_email)
-                            ->subject("{$appName} — Test Email");
+                        ->subject("{$appName} — Test Email");
                 }
             );
 
-            return back()->with('success', 'Test email sent successfully to ' . $request->test_email);
-        } catch (\Exception $e) {
-            return back()->with('error', 'Failed to send test email: ' . $e->getMessage());
+            return back()->with('success', 'Test email sent successfully to '.$request->test_email);
+        } catch (\Throwable $e) {
+            Log::warning('Workspace test mail failed', ['error' => $e->getMessage()]);
+
+            return back()->with('error', 'Failed to send test email. Please verify your SMTP or mail provider settings.');
         }
     }
 

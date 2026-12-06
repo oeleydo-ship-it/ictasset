@@ -25,9 +25,17 @@ class PlanController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if (! $request->filled('slug') && $request->filled('name')) {
+            $request->merge(['slug' => Str::slug($request->string('name')->toString())]);
+        }
+
         $validated = $this->validated($request);
         $validated['slug'] = $validated['slug'] ?: Str::slug($validated['name']);
         $validated['features'] = $this->parseFeatures($request->input('features_text'));
+        $validated['grace_period_days'] = (int) ($validated['grace_period_days'] ?? 7);
+        if ($request->boolean('has_feature_flags_input') || $request->has('feature_flags')) {
+            $validated['feature_flags'] = $this->parseFeatureFlags($request->input('feature_flags', []));
+        }
         $validated['is_free'] = $request->boolean('is_free');
         $validated['is_active'] = $request->boolean('is_active');
         $validated['is_featured'] = $request->boolean('is_featured');
@@ -44,8 +52,17 @@ class PlanController extends Controller
 
     public function update(Request $request, Plan $plan): RedirectResponse
     {
+        if (! $request->filled('slug') && $request->filled('name')) {
+            $request->merge(['slug' => Str::slug($request->string('name')->toString())]);
+        }
+
         $validated = $this->validated($request, $plan);
+        $validated['slug'] = $validated['slug'] ?: Str::slug($validated['name']);
         $validated['features'] = $this->parseFeatures($request->input('features_text'));
+        $validated['grace_period_days'] = (int) ($validated['grace_period_days'] ?? $plan->grace_period_days ?? 7);
+        if ($request->boolean('has_feature_flags_input') || $request->has('feature_flags')) {
+            $validated['feature_flags'] = $this->parseFeatureFlags($request->input('feature_flags', []));
+        }
         $validated['is_free'] = $request->boolean('is_free');
         $validated['is_active'] = $request->boolean('is_active');
         $validated['is_featured'] = $request->boolean('is_featured');
@@ -80,7 +97,15 @@ class PlanController extends Controller
             'currency' => ['required', 'string', 'max:10'],
             'max_users' => ['nullable', 'integer', 'min:1'],
             'max_assets' => ['nullable', 'integer', 'min:1'],
+            'max_employees' => ['nullable', 'integer', 'min:1'],
+            'max_locations' => ['nullable', 'integer', 'min:1'],
+            'max_licenses' => ['nullable', 'integer', 'min:1'],
+            'max_accessories' => ['nullable', 'integer', 'min:1'],
+            'max_consumables' => ['nullable', 'integer', 'min:1'],
+            'max_components' => ['nullable', 'integer', 'min:1'],
+            'max_storage_mb' => ['nullable', 'integer', 'min:1'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:365'],
+            'grace_period_days' => ['nullable', 'integer', 'min:0', 'max:90'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
     }
@@ -94,6 +119,17 @@ class PlanController extends Controller
             ->map(fn ($line) => trim($line))
             ->filter()
             ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $submitted
+     * @return array<string, bool>
+     */
+    protected function parseFeatureFlags(array $submitted): array
+    {
+        return collect(array_keys(Plan::FEATURE_CATALOG))
+            ->mapWithKeys(fn (string $key): array => [$key => (bool) ($submitted[$key] ?? false)])
             ->all();
     }
 }

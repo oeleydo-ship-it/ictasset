@@ -14,7 +14,9 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('asset-models.edit', $asset_model) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @if(auth()->user()?->hasPermission('models.edit'))
+                <a href="{{ route('asset-models.edit', $asset_model) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @endif
             <a href="{{ route('asset-models.index') }}" class="btn btn-light btn-sm">Back</a>
         </div>
     </div>
@@ -96,7 +98,7 @@
             <div class="card mb-3">
                 <div class="card-header fw-semibold"><i class="bi bi-image me-2 text-primary"></i>Image</div>
                 <div class="card-body text-center">
-                    <img src="{{ Storage::url($asset_model->image) }}" alt="{{ $asset_model->name }}" class="img-fluid rounded" style="max-height:200px">
+                    <img src="{{ Storage::disk('public')->url($asset_model->image) }}" alt="{{ $asset_model->name }}" class="img-fluid rounded" style="max-height:200px">
                 </div>
             </div>
             @endif
@@ -122,7 +124,7 @@
             <div class="card mb-3">
                 <div class="card-header fw-semibold"><i class="bi bi-file-earmark me-2 text-primary"></i>Datasheet</div>
                 <div class="card-body">
-                    <a href="{{ Storage::url($asset_model->datasheet) }}" target="_blank" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-download me-1"></i>Download Datasheet</a>
+                    <a href="{{ Storage::disk('public')->url($asset_model->datasheet) }}" target="_blank" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-download me-1"></i>Download Datasheet</a>
                 </div>
             </div>
             @endif

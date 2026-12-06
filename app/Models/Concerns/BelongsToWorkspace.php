@@ -33,6 +33,6 @@ trait BelongsToWorkspace
 
     public function scopeForWorkspace(Builder $query, int $workspaceId): Builder
     {
-        return $query->withoutGlobalScope('workspace')->where('workspace_id', $workspaceId);
+        return $query->withoutGlobalScope('workspace')->where($query->getModel()->getTable().'.workspace_id', $workspaceId);
     }
 }

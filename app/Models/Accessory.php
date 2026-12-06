@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Accessory extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $table = 'accessories';
 
@@ -115,6 +117,7 @@ class Accessory extends Model
         if ((int) $this->available_quantity <= (int) $this->min_stock_level) {
             return 'low_stock';
         }
+
         return 'in_stock';
     }
 
@@ -122,8 +125,8 @@ class Accessory extends Model
     {
         return match ($this->stock_status) {
             'out_of_stock' => 'Out of Stock',
-            'low_stock'    => 'Low Stock',
-            default        => 'In Stock',
+            'low_stock' => 'Low Stock',
+            default => 'In Stock',
         };
     }
 
@@ -131,8 +134,8 @@ class Accessory extends Model
     {
         return match ($this->stock_status) {
             'out_of_stock' => 'danger',
-            'low_stock'    => 'warning',
-            default        => 'success',
+            'low_stock' => 'warning',
+            default => 'success',
         };
     }
 }

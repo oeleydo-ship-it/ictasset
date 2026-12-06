@@ -33,10 +33,9 @@ class StripeCheckoutService
         }
 
         $secret = (string) $gateway->credential('secret_key');
-        $base = $gateway->mode === 'live'
-            ? 'https://api.stripe.com'
-            : 'https://api.stripe.com';
+        $base = 'https://api.stripe.com';
 
+        $currency = strtolower($invoice->currency ?: 'usd');
         $response = Http::timeout(15)
             ->connectTimeout(5)
             ->retry(2, 200, throw: false)
@@ -45,13 +44,13 @@ class StripeCheckoutService
             ->post($base.'/v1/checkout/sessions', [
                 'mode' => 'payment',
                 'success_url' => route('billing.stripe.success').'?session_id={CHECKOUT_SESSION_ID}',
-                'cancel_url' => route('billing.stripe.cancel'),
+                'cancel_url' => route('billing.stripe.cancel', ['invoice_id' => $invoice->id]),
                 'client_reference_id' => (string) $invoice->id,
                 'metadata[invoice_id]' => (string) $invoice->id,
                 'metadata[workspace_id]' => (string) $invoice->workspace_id,
                 'line_items[0][quantity]' => 1,
-                'line_items[0][price_data][currency]' => strtolower($invoice->currency ?: 'usd'),
-                'line_items[0][price_data][unit_amount]' => (int) round(((float) $invoice->total) * 100),
+                'line_items[0][price_data][currency]' => $currency,
+                'line_items[0][price_data][unit_amount]' => $this->toMinorUnits((float) $invoice->total, $currency),
                 'line_items[0][price_data][product_data][name]' => ($invoice->plan?->name ?: 'ICT Asset').' subscription',
             ]);
 
@@ -75,6 +74,10 @@ class StripeCheckoutService
 
     public function retrieveSession(string $sessionId): array
     {
+        if (! preg_match('/^cs_(test|live)_[A-Za-z0-9]+$/', $sessionId)) {
+            throw new RuntimeException('Invalid Stripe session identifier.');
+        }
+
         $gateway = $this->enabledGateway();
 
         if (! $gateway) {
@@ -92,6 +95,16 @@ class StripeCheckoutService
         }
 
         return $response->json();
+    }
+
+    public function toMinorUnits(float $amount, string $currency): int
+    {
+        $zeroDecimal = ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'];
+        if (in_array(strtolower($currency), $zeroDecimal, true)) {
+            return (int) round($amount);
+        }
+
+        return (int) round($amount * 100);
     }
 
     public function webhookSecret(): ?string

@@ -273,7 +273,7 @@
                         </h6>
                         @if(isset($consumable) && $consumable->image)
                             <div class="mb-3 text-center">
-                                <img src="{{ Storage::url($consumable->image) }}" alt="Consumable Image"
+                                <img src="{{ Storage::disk('public')->url($consumable->image) }}" alt="Consumable Image"
                                     class="img-thumbnail rounded" style="max-height: 120px; max-width: 100%;">
                             </div>
                         @endif
@@ -292,7 +292,7 @@
                         </h6>
                         @if(isset($consumable) && $consumable->attachment)
                             <div class="mb-2">
-                                <a href="{{ Storage::url($consumable->attachment) }}" target="_blank"
+                                <a href="{{ Storage::disk('public')->url($consumable->attachment) }}" target="_blank"
                                     class="btn btn-outline-secondary btn-sm w-100">
                                     <i class="bi bi-file-earmark-arrow-down me-1"></i>View Current File
                                 </a>

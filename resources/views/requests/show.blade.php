@@ -8,8 +8,12 @@
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-                    @if($isStaff)
+                    @if(auth()->user()->hasPermission('requests.view_all'))
                         <li class="breadcrumb-item"><a href="{{ route('item-requests.index') }}">Requests</a></li>
+                    @elseif(auth()->user()->hasPermission('requests.approve'))
+                        <li class="breadcrumb-item"><a href="{{ route('item-requests.pending') }}">Pending Approval</a></li>
+                    @elseif(auth()->user()->hasPermission('requests.fulfill'))
+                        <li class="breadcrumb-item"><a href="{{ route('item-requests.fulfillment') }}">Fulfillment Queue</a></li>
                     @else
                         <li class="breadcrumb-item"><a href="{{ route('item-requests.my-requests') }}">My Requests</a></li>
                     @endif
@@ -88,7 +92,7 @@
                             </div>
                         @endif
                         @if($itemRequest->attachment)
-                            <div class="col-12"><strong>Attachment:</strong> <a href="{{ Storage::url($itemRequest->attachment) }}" target="_blank"><i class="bi bi-paperclip me-1"></i>View File</a></div>
+                            <div class="col-12"><strong>Attachment:</strong> <a href="{{ Storage::disk('public')->url($itemRequest->attachment) }}" target="_blank"><i class="bi bi-paperclip me-1"></i>View File</a></div>
                         @endif
                     </div>
                 </div>
@@ -117,7 +121,7 @@
                                 @foreach($itemRequest->items as $i => $item)
                                     <tr>
                                         <td>{{ $i + 1 }}</td>
-                                        <td><span class="badge bg-outline-secondary" style="font-size:11px;">{{ ucfirst($item->item_type) }}</span></td>
+                                        <td><span class="badge text-bg-light border text-secondary" style="font-size:11px;">{{ ucfirst($item->item_type) }}</span></td>
                                         <td>
                                             <div class="fw-medium" style="font-size:13px;">{{ $item->item_name }}</div>
                                             @if($item->category) <small class="text-muted">{{ $item->category->name }}</small> @endif
@@ -233,13 +237,17 @@
                             @csrf
                             <p class="text-muted small mb-3">Search and select inventory items to fulfill. Items are filtered to match the requested category, brand, and model.</p>
 
+                            @php $hasFulfillableInventory = false; @endphp
                             @foreach($itemRequest->items as $item)
                                 @if(in_array($item->status, ['approved', 'partially_fulfilled']) && $item->remaining_to_fulfill > 0)
+                                    @if(isset($inventory[$item->id]) && $inventory[$item->id]->count() > 0)
+                                        @php $hasFulfillableInventory = true; @endphp
+                                    @endif
                                     <div class="border rounded p-3 mb-3 bg-light">
                                         <div class="d-flex justify-content-between align-items-center mb-2">
                                             <div>
                                                 <strong>{{ $item->item_name }}</strong>
-                                                <span class="badge bg-outline-secondary ms-1" style="font-size:10px;">{{ ucfirst($item->item_type) }}</span>
+                                                <span class="badge text-bg-light border text-secondary ms-1" style="font-size:10px;">{{ ucfirst($item->item_type) }}</span>
                                             </div>
                                             <small class="text-muted">
                                                 Approved: {{ $item->approved_quantity }} | Fulfilled: {{ $item->fulfilled_quantity }} | Remaining: <strong class="text-danger">{{ $item->remaining_to_fulfill }}</strong>
@@ -252,12 +260,13 @@
                                                     <label class="form-label small">Select {{ ucfirst($item->item_type) }}
                                                         <span class="text-muted">({{ $inventory[$item->id]->count() }} available)</span>
                                                     </label>
-                                                    <select name="fulfill[{{ $item->id }}][item_id]" class="form-select form-select-sm fulfill-item-select" id="fulfillSelect_{{ $item->id }}">
+                                                    <select name="fulfill[{{ $item->id }}][item_id]" class="form-select form-select-sm fulfill-item-select" id="fulfillSelect_{{ $item->id }}" data-item-type="{{ $item->item_type }}">
                                                         <option value="">Search {{ strtolower($item->item_type) }}s...</option>
                                                         @foreach($inventory[$item->id] as $inv)
                                                             <option value="{{ $inv->id }}"
                                                                 {{ $item->item_id == $inv->id ? 'selected' : '' }}
                                                                 data-name="{{ $inv->name }}"
+                                                                data-tracking="{{ $inv->tracking_type ?? 'quantity_only' }}"
                                                                 data-code="{{ $inv->asset_code ?? $inv->sku ?? '' }}"
                                                                 data-avail="{{ $inv->available_quantity ?? '' }}"
                                                                 data-location="{{ $inv->location?->name ?? '' }}"
@@ -271,21 +280,37 @@
                                                 </div>
                                                 <div class="col-md-2">
                                                     <label class="form-label small">Qty</label>
-                                                    <input type="number" name="fulfill[{{ $item->id }}][quantity]" class="form-control form-control-sm"
-                                                        value="{{ $item->item_type === 'asset' ? 1 : $item->remaining_to_fulfill }}"
-                                                        min="0" max="{{ $item->remaining_to_fulfill }}"
+                                                    <input type="number" name="fulfill[{{ $item->id }}][quantity]" id="fulfillQty_{{ $item->id }}" class="form-control form-control-sm"
+                                                        value="{{ $item->item_id ? ($item->item_type === 'asset' ? 1 : $item->remaining_to_fulfill) : 0 }}"
+                                                        min="0" max="{{ $item->item_type === 'asset' ? 1 : $item->remaining_to_fulfill }}"
                                                         {{ $item->item_type === 'asset' ? 'readonly' : '' }}>
                                                 </div>
                                                 @if($item->item_type === 'component')
                                                     <div class="col-md-3">
-                                                        <label class="form-label small">Install in Asset</label>
+                                                        <label class="form-label small">Install in Asset</label><div class="form-text">Required for serialized components.</div>
                                                         <select name="fulfill[{{ $item->id }}][asset_id]" class="form-select form-select-sm fulfill-asset-select" id="fulfillAsset_{{ $item->id }}">
                                                             <option value="">No asset (stock only)</option>
-                                                            @foreach(\App\Models\Asset::whereIn('status', ['assigned','deployed','available'])->orderBy('name')->get() as $a)
+                                                            @foreach($installationAssets as $a)
                                                                 <option value="{{ $a->id }}">{{ $a->name }} ({{ $a->asset_code }})</option>
                                                             @endforeach
                                                         </select>
                                                     </div>
+                                                @endif
+                                                @if(in_array($item->item_type, ['accessory', 'component']))
+                                                <div class="col-md-5 fulfill-units-container" hidden>
+                                                    <label class="form-label small" for="fulfillUnits_{{ $item->id }}">Select serialized units</label>
+                                                    <select name="fulfill[{{ $item->id }}][unit_ids][]" id="fulfillUnits_{{ $item->id }}" class="form-select form-select-sm fulfill-unit-select" multiple
+                                                        data-inventory-select="fulfillSelect_{{ $item->id }}" data-quantity-input="fulfillQty_{{ $item->id }}">
+                                                        @foreach($inventory[$item->id] as $inv)
+                                                            @if($inv->is_serialized)
+                                                                @foreach($inv->availableUnits as $unit)
+                                                                <option value="{{ $unit->id }}" data-inventory-id="{{ $inv->id }}">{{ $unit->serial_number ?: $unit->asset_tag ?: 'Unit #'.$unit->id }}</option>
+                                                                @endforeach
+                                                            @endif
+                                                        @endforeach
+                                                    </select>
+                                                    <div class="form-text">Select the units to issue. Quantity follows your selection.</div>
+                                                </div>
                                                 @endif
                                                 <div class="col-md-2">
                                                     <label class="form-label small">Notes</label>
@@ -301,7 +326,13 @@
                                 @endif
                             @endforeach
 
-                            <button type="submit" class="btn btn-info"><i class="bi bi-check2-all me-1"></i>Process Fulfillment</button>
+                            @if($hasFulfillableInventory)
+                                <button type="submit" class="btn btn-info"><i class="bi bi-check2-all me-1"></i>Process Fulfillment</button>
+                            @else
+                                <div class="alert alert-secondary py-2 mb-0 small">
+                                    <i class="bi bi-info-circle me-1"></i>No inventory is currently available to fulfill these items. Add or free stock before processing fulfillment.
+                                </div>
+                            @endif
                         </form>
                     </div>
                 </div>
@@ -310,6 +341,11 @@
                 document.addEventListener('DOMContentLoaded', function() {
                     // Initialize Tom Select on all fulfillment item dropdowns
                     document.querySelectorAll('.fulfill-item-select').forEach(function(el) {
+                        const quantity = el.closest('.row').querySelector('input[name$="[quantity]"]');
+                        el.addEventListener('change', function() {
+                            quantity.value = !el.value ? 0 : el.dataset.itemType === 'asset' ? 1
+                                : Math.min(Number(quantity.max), Number(el.selectedOptions[0]?.dataset.avail || quantity.max));
+                        });
                         new TomSelect(el, {
                             placeholder: el.options[0] ? el.options[0].text : 'Search items...',
                             allowEmptyOption: true,
@@ -342,6 +378,26 @@
                                 }
                             }
                         });
+                    });
+
+                    document.querySelectorAll('.fulfill-unit-select').forEach(function(units) {
+                        const inventory = document.getElementById(units.dataset.inventorySelect);
+                        const quantity = document.getElementById(units.dataset.quantityInput);
+                        function syncUnits() {
+                            const serialized = inventory.selectedOptions[0]?.dataset.tracking === 'serialized';
+                            units.closest('.fulfill-units-container').hidden = !serialized;
+                            units.disabled = !serialized;
+                            Array.from(units.options).forEach(function(option) {
+                                option.disabled = !serialized || option.dataset.inventoryId !== inventory.value;
+                                option.hidden = option.disabled;
+                                if (option.disabled) option.selected = false;
+                            });
+                            quantity.readOnly = serialized;
+                            if (serialized) quantity.value = units.selectedOptions.length;
+                        }
+                        inventory.addEventListener('change', syncUnits);
+                        units.addEventListener('change', function() { quantity.value = units.selectedOptions.length; });
+                        syncUnits();
                     });
 
                     // Initialize Tom Select on component asset dropdowns

@@ -13,9 +13,11 @@
                 </ol>
             </nav>
         </div>
+        @if(\App\Models\PlatformSetting::isSingleCompany() || auth()->user()->isPlatformAdmin())
         <div class="d-flex gap-2">
             <a href="{{ route('admin.roles.edit', $role) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
         </div>
+        @endif
     </div>
 
     <div class="row g-3">

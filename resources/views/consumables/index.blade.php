@@ -22,7 +22,7 @@
                     <li><a class="dropdown-item" href="{{ route('consumables.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            @if(auth()->user()->role !== 'employee')
+            @if(auth()->user()?->hasPermission('consumables.create'))
                 <a href="{{ route('consumables.create') }}" class="btn btn-primary btn-sm">
                     <i class="bi bi-plus-lg me-1"></i>Add Consumable
                 </a>
@@ -147,17 +147,20 @@
                                         class="btn btn-sm btn-outline-secondary" title="View">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                    @if(auth()->user()->role !== 'employee')
+                                    @if(auth()->user()?->hasPermission('consumables.edit'))
                                         <a href="{{ route('consumables.edit', $item) }}"
                                             class="btn btn-sm btn-outline-primary" title="Edit">
                                             <i class="bi bi-pencil"></i>
                                         </a>
-                                        @php
-                                            $deleteBlocked = $item->available_quantity > 0;
-                                            $deleteTitle = $deleteBlocked
-                                                ? 'Cannot delete: clear available stock first.'
-                                                : 'Delete';
-                                        @endphp
+                                    @endif
+                                    @php
+                                        $canDelete = auth()->user()?->hasPermission('consumables.delete');
+                                        $deleteBlocked = $item->available_quantity > 0;
+                                        $deleteTitle = $deleteBlocked
+                                            ? 'Cannot delete: clear available stock first.'
+                                            : 'Delete';
+                                    @endphp
+                                    @if($canDelete)
                                         @if($deleteBlocked)
                                             <button type="button"
                                                 class="btn btn-sm btn-outline-danger"
@@ -178,7 +181,7 @@
                                         @endif
                                     @endif
                                 </div>
-                                @if(auth()->user()->role !== 'employee' && $deleteBlocked)
+                                @if($canDelete && $deleteBlocked)
                                     <div class="modal fade" id="deleteBlockedConsumableModal{{ $item->id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog modal-dialog-centered">
                                             <div class="modal-content">
@@ -187,10 +190,10 @@
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
-                                                    <p class="mb-2">`{{ $item->name }}` cannot be deleted yet.</p>
+                                                    <p class="mb-2">{{ $item->name }} cannot be deleted yet.</p>
                                                     <ul class="mb-0 ps-3">
                                                         @if($item->available_quantity > 0)
-                                                            <li>It still has `{{ $item->available_quantity }}` available stock.</li>
+                                                            <li>It still has {{ $item->available_quantity }} available stock.</li>
                                                         @endif
                                                         @if($item->total_quantity > 0)
                                                             <li>Reduce its remaining stock to zero before deleting.</li>

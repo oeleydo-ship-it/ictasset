@@ -23,17 +23,17 @@
                 </div>
                 @if($gateway->slug === 'stripe')
                     <div class="col-md-4"><label class="form-label">Publishable key</label><input name="credentials[publishable_key]" class="form-control" value="{{ $gateway->credential('publishable_key') }}"></div>
-                    <div class="col-md-4"><label class="form-label">Secret key</label><input name="credentials[secret_key]" class="form-control" placeholder="Leave blank to keep"></div>
-                    <div class="col-md-6"><label class="form-label">Webhook secret</label><input name="credentials[webhook_secret]" class="form-control" placeholder="Leave blank to keep"></div>
+                    <div class="col-md-4"><label class="form-label">Secret key @if($gateway->credential('secret_key'))<span class="badge bg-success ms-1">Configured</span>@endif</label><input name="credentials[secret_key]" class="form-control" placeholder="Leave blank to keep"></div>
+                    <div class="col-md-6"><label class="form-label">Webhook secret @if($gateway->credential('webhook_secret'))<span class="badge bg-success ms-1">Configured</span>@endif</label><input name="credentials[webhook_secret]" class="form-control" placeholder="Leave blank to keep"></div>
                 @elseif($gateway->slug === 'paypal')
                     <div class="col-md-4"><label class="form-label">Client ID</label><input name="credentials[client_id]" class="form-control" value="{{ $gateway->credential('client_id') }}"></div>
-                    <div class="col-md-4"><label class="form-label">Secret</label><input name="credentials[secret]" class="form-control" placeholder="Leave blank to keep"></div>
+                    <div class="col-md-4"><label class="form-label">Secret @if($gateway->credential('secret'))<span class="badge bg-success ms-1">Configured</span>@endif</label><input name="credentials[secret]" class="form-control" placeholder="Leave blank to keep"></div>
                 @elseif($gateway->slug === 'razorpay')
                     <div class="col-md-4"><label class="form-label">Key ID</label><input name="credentials[key_id]" class="form-control" value="{{ $gateway->credential('key_id') }}"></div>
-                    <div class="col-md-4"><label class="form-label">Key secret</label><input name="credentials[key_secret]" class="form-control" placeholder="Leave blank to keep"></div>
+                    <div class="col-md-4"><label class="form-label">Key secret @if($gateway->credential('key_secret'))<span class="badge bg-success ms-1">Configured</span>@endif</label><input name="credentials[key_secret]" class="form-control" placeholder="Leave blank to keep"></div>
                 @elseif($gateway->slug === 'paystack')
                     <div class="col-md-4"><label class="form-label">Public key</label><input name="credentials[public_key]" class="form-control" value="{{ $gateway->credential('public_key') }}"></div>
-                    <div class="col-md-4"><label class="form-label">Secret key</label><input name="credentials[secret_key]" class="form-control" placeholder="Leave blank to keep"></div>
+                    <div class="col-md-4"><label class="form-label">Secret key @if($gateway->credential('secret_key'))<span class="badge bg-success ms-1">Configured</span>@endif</label><input name="credentials[secret_key]" class="form-control" placeholder="Leave blank to keep"></div>
                 @endif
                 <div class="col-12">
                     <label class="form-label">Instructions</label>

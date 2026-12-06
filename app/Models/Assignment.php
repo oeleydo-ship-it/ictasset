@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Model;
 
 class Assignment extends Model
 {
-    use \App\Models\Concerns\BelongsToWorkspace;
+    use BelongsToWorkspace;
 
     protected $fillable = [
         'workspace_id',
@@ -32,18 +33,18 @@ class Assignment extends Model
     ];
 
     protected $casts = [
-        'assigned_date'        => 'date',
+        'assigned_date' => 'date',
         'expected_return_date' => 'date',
-        'returned_date'        => 'date',
-        'acknowledged_at'      => 'datetime',
-        'acknowledged'         => 'boolean',
+        'returned_date' => 'date',
+        'acknowledged_at' => 'datetime',
+        'acknowledged' => 'boolean',
     ];
 
     // ── Relationships ────────────────────────────────────────────
 
     public function asset()
     {
-        return $this->belongsTo(Asset::class);
+        return $this->belongsTo(Asset::class)->withTrashed();
     }
 
     public function employee()
@@ -90,28 +91,34 @@ class Assignment extends Model
     public function getAssignedToNameAttribute(): string
     {
         return match ($this->assignment_type) {
-            'employee'   => $this->employee?->name ?? '-',
-            'location'   => $this->location?->full_location ?? $this->location?->name ?? '-',
+            'employee' => $this->employee?->name ?? '-',
+            'location' => $this->location?->full_location ?? $this->location?->name ?? '-',
             'department' => $this->department?->name ?? '-',
-            default      => '-',
+            default => '-',
         };
     }
 
     public function getAssignedToLabelAttribute(): string
     {
         $icon = match ($this->assignment_type) {
-            'employee'   => 'bi-person',
-            'location'   => 'bi-geo-alt',
+            'employee' => 'bi-person',
+            'location' => 'bi-geo-alt',
             'department' => 'bi-building',
-            default      => 'bi-dash',
+            default => 'bi-dash',
         };
-        return '<i class="bi ' . $icon . ' me-1"></i>' . $this->assigned_to_name;
+
+        return '<i class="bi '.$icon.' me-1"></i>'.e($this->assigned_to_name);
     }
 
     public function getIsOverdueAttribute(): bool
     {
-        if (!$this->expected_return_date) return false;
-        if (in_array($this->status, ['returned', 'transferred', 'cancelled'])) return false;
+        if (! $this->expected_return_date) {
+            return false;
+        }
+        if (in_array($this->status, ['returned', 'transferred', 'cancelled'])) {
+            return false;
+        }
+
         return $this->expected_return_date->isPast();
     }
 
@@ -120,14 +127,15 @@ class Assignment extends Model
         if ($this->is_overdue && in_array($this->status, ['assigned', 'deployed'])) {
             return 'danger';
         }
+
         return match ($this->status) {
-            'assigned'    => 'primary',
-            'deployed'    => 'info',
-            'returned'    => 'success',
-            'overdue'     => 'danger',
+            'assigned' => 'primary',
+            'deployed' => 'info',
+            'returned' => 'success',
+            'overdue' => 'danger',
             'transferred' => 'warning',
-            'cancelled'   => 'secondary',
-            default       => 'secondary',
+            'cancelled' => 'secondary',
+            default => 'secondary',
         };
     }
 
@@ -136,16 +144,17 @@ class Assignment extends Model
         if ($this->is_overdue && in_array($this->status, ['assigned', 'deployed'])) {
             return 'Overdue';
         }
+
         return ucfirst($this->status);
     }
 
     public function getTypeBadgeAttribute(): string
     {
         return match ($this->assignment_type) {
-            'employee'   => 'primary',
-            'location'   => 'info',
+            'employee' => 'primary',
+            'location' => 'info',
             'department' => 'warning',
-            default      => 'secondary',
+            default => 'secondary',
         };
     }
 }

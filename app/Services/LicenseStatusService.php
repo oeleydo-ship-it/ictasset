@@ -30,7 +30,7 @@ class LicenseStatusService
         $expiryDate = $key->expiry_date;
 
         // Perpetual key (no expiry)
-        if (!$expiryDate) {
+        if (! $expiryDate) {
             return 'active';
         }
 
@@ -76,7 +76,7 @@ class LicenseStatusService
      */
     public function recalculateLicense(SoftwareLicense $license): void
     {
-        $keys = $license->keys()->get();
+        $keys = $license->keys()->with('softwareLicense')->get();
 
         $activeCount = 0;
         $expiringSoonCount = 0;
@@ -85,18 +85,17 @@ class LicenseStatusService
 
         foreach ($keys as $key) {
             $this->updateKeyStatus($key);
-            $key->refresh();
 
             match ($key->status) {
-                'active'        => $activeCount++,
+                'active' => $activeCount++,
                 'expiring_soon' => $expiringSoonCount++,
-                'expired'       => $expiredCount++,
-                default         => null,
+                'expired' => $expiredCount++,
+                default => null,
             };
 
             // Compute next key expiry from active/expiring_soon keys
             if (in_array($key->status, ['active', 'expiring_soon']) && $key->expiry_date) {
-                if (!$nextKeyExpiry || Carbon::parse($key->expiry_date)->lt(Carbon::parse($nextKeyExpiry))) {
+                if (! $nextKeyExpiry || Carbon::parse($key->expiry_date)->lt(Carbon::parse($nextKeyExpiry))) {
                     $nextKeyExpiry = $key->expiry_date;
                 }
             }
@@ -108,12 +107,12 @@ class LicenseStatusService
         $status = $this->deriveParentStatus($license, $activeCount, $expiringSoonCount, $expiredCount, $keys->count());
 
         $license->update([
-            'active_keys_count'        => $activeCount,
+            'active_keys_count' => $activeCount,
             'expiring_soon_keys_count' => $expiringSoonCount,
-            'expired_keys_count'       => $expiredCount,
-            'partially_expired'        => $partiallyExpired,
-            'next_key_expiry_date'     => $nextKeyExpiry,
-            'status'                   => $status,
+            'expired_keys_count' => $expiredCount,
+            'partially_expired' => $partiallyExpired,
+            'next_key_expiry_date' => $nextKeyExpiry,
+            'status' => $status,
         ]);
     }
 
@@ -152,6 +151,11 @@ class LicenseStatusService
             return 'expiring_soon';
         }
 
+        // All keys suspended or inactive (zero active/expiring/expired keys)
+        if ($activeCount === 0 && $expiringSoonCount === 0 && $expiredCount === 0) {
+            return $license->keys()->where('status', 'suspended')->exists() ? 'suspended' : 'inactive';
+        }
+
         // Check renewal due
         if ($license->renewal_due_date && Carbon::parse($license->renewal_due_date)->lte(now()->addDays(self::DEFAULT_WARNING_DAYS))) {
             // Still active keys but renewal approaching
@@ -169,7 +173,7 @@ class LicenseStatusService
             return 'exhausted';
         }
 
-        if (!$license->is_active) {
+        if (! $license->is_active) {
             return 'inactive';
         }
 
@@ -183,14 +187,19 @@ class LicenseStatusService
     {
         if ($license->expiry_date) {
             $graceDays = $license->grace_period_days ?? 0;
-            $effectiveExpiry = Carbon::parse($license->expiry_date)->addDays($graceDays);
+            $expiryDate = Carbon::parse($license->expiry_date);
+            $effectiveExpiry = $expiryDate->copy()->addDays($graceDays);
 
             if (now()->greaterThan($effectiveExpiry)) {
                 return 'expired';
             }
 
-            $daysUntil = (int) now()->diffInDays(Carbon::parse($license->expiry_date), false);
-            if ($daysUntil <= self::DEFAULT_WARNING_DAYS && Carbon::parse($license->expiry_date)->isFuture()) {
+            if (now()->greaterThan($expiryDate)) {
+                return 'expiring_soon';
+            }
+
+            $daysUntil = (int) now()->diffInDays($expiryDate, false);
+            if ($daysUntil <= self::DEFAULT_WARNING_DAYS && $expiryDate->isFuture()) {
                 return 'expiring_soon';
             }
         }
@@ -203,7 +212,7 @@ class LicenseStatusService
             return 'exhausted';
         }
 
-        if (!$license->is_active) {
+        if (! $license->is_active) {
             return 'inactive';
         }
 
@@ -222,6 +231,7 @@ class LicenseStatusService
                 $count++;
             }
         });
+
         return $count;
     }
 
@@ -230,9 +240,10 @@ class LicenseStatusService
      */
     public function daysUntilKeyExpiry(SoftwareLicenseKey $key): ?int
     {
-        if (!$key->expiry_date) {
+        if (! $key->expiry_date) {
             return null;
         }
+
         return (int) now()->diffInDays(Carbon::parse($key->expiry_date), false);
     }
 
@@ -248,11 +259,12 @@ class LicenseStatusService
         if ($days <= 0) {
             return 0;
         }
-        foreach (self::WARNING_WINDOWS as $window) {
+        foreach (array_reverse(self::WARNING_WINDOWS) as $window) {
             if ($days <= $window) {
                 return $window;
             }
         }
+
         return null;
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notification;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 
 class NotificationController extends Controller
 {
@@ -12,12 +12,16 @@ class NotificationController extends Controller
         $notifications = Notification::where('user_id', auth()->id())
             ->latest()
             ->paginate(20);
+
         return view('notifications.index', compact('notifications'));
     }
 
-    public function markAsRead(Notification $notification)
+    public function markAsRead(Notification $notification): RedirectResponse
     {
+        abort_unless((int) $notification->user_id === (int) auth()->id(), 403);
+
         $notification->markAsRead();
+
         return back()->with('success', 'Notification marked as read.');
     }
 
@@ -26,6 +30,7 @@ class NotificationController extends Controller
         Notification::where('user_id', auth()->id())
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
         return back()->with('success', 'All notifications marked as read.');
     }
 }

@@ -102,6 +102,40 @@
                 </div>
             </a>
         </div>
+
+        @if(\App\Models\PlatformSetting::isSaas())
+        {{-- Billing --}}
+        <div class="col-md-4">
+            <a href="{{ route('billing.index') }}" class="text-decoration-none">
+                <div class="card h-100">
+                    <div class="card-body text-center py-4">
+                        <div style="width:56px;height:56px;background:linear-gradient(135deg,#2a9d8f,#21867a);border-radius:14px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:24px;" class="mb-3">
+                            <i class="bi bi-credit-card"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark">Billing & Subscription</h6>
+                        <small class="text-muted">Manage workspace plan, usage limits, and invoices</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        @endif
+
+        @if(\App\Models\PlatformSetting::isSingleCompany() || auth()->user()->isPlatformAdmin())
+        {{-- System Updates --}}
+        <div class="col-md-4">
+            <a href="{{ route('admin.updates.index') }}" class="text-decoration-none">
+                <div class="card h-100">
+                    <div class="card-body text-center py-4">
+                        <div style="width:56px;height:56px;background:linear-gradient(135deg,#3a0ca3,#7209b7);border-radius:14px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:24px;" class="mb-3">
+                            <i class="bi bi-cloud-arrow-down"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark">System Updates</h6>
+                        <small class="text-muted">Check for updates, manage signed releases, and rollbacks</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        @endif
     </div>
 
 @endsection

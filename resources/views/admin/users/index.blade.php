@@ -104,7 +104,7 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <div class="user-avatar" style="width:32px;height:32px;font-size:12px;background:linear-gradient(135deg,#4361ee,#6c83f5);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;flex-shrink:0;">
                                         @if($u->avatar)
-                                            <img src="{{ Storage::url($u->avatar) }}" class="rounded-circle" style="width:32px;height:32px;object-fit:cover;">
+                                            <img src="{{ Storage::disk('public')->url($u->avatar) }}" class="rounded-circle" style="width:32px;height:32px;object-fit:cover;">
                                         @else
                                             {{ strtoupper(substr($u->name, 0, 1)) }}
                                         @endif

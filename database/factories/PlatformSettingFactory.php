@@ -2,22 +2,20 @@
 
 namespace Database\Factories;
 
+use App\Models\PlatformSetting;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\PlatformSetting>
+ * @extends Factory<PlatformSetting>
  */
 class PlatformSettingFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            //
+            'key' => 'setting_'.Str::lower(Str::random(8)),
+            'value' => fake()->word(),
         ];
     }
 }

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AssetModel;
-use App\Models\Asset;
+use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\AuditLog;
+use App\Support\WorkspaceRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -18,6 +18,7 @@ class AssetModelController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:models.view', only: ['index', 'show']),
+            new Middleware('permission:models.view,assets.create,assets.edit', only: ['getByBrand', 'getDefaults']),
             new Middleware('permission:models.create', only: ['create', 'store']),
             new Middleware('permission:models.edit', only: ['edit', 'update']),
             new Middleware('permission:models.delete', only: ['destroy']),
@@ -32,30 +33,40 @@ class AssetModelController extends Controller implements HasMiddleware
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('model_number', 'like', "%{$s}%")
-                  ->orWhere('series', 'like', "%{$s}%")
-                  ->orWhere('sku', 'like', "%{$s}%");
+                    ->orWhere('model_number', 'like', "%{$s}%")
+                    ->orWhere('series', 'like', "%{$s}%")
+                    ->orWhere('sku', 'like', "%{$s}%");
             });
         }
-        if ($request->filled('status'))      $query->where('status', $request->status);
-        if ($request->filled('brand_id'))    $query->where('brand_id', $request->brand_id);
-        if ($request->filled('category_id')) $query->where('category_id', $request->category_id);
-        if ($request->input('has_assets') === 'yes') $query->has('assets');
-        if ($request->input('has_assets') === 'no')  $query->doesntHave('assets');
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', $request->brand_id);
+        }
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+        if ($request->input('has_assets') === 'yes') {
+            $query->has('assets');
+        }
+        if ($request->input('has_assets') === 'no') {
+            $query->doesntHave('assets');
+        }
         if ($request->filled('eol')) {
-            $query->whereNotNull('end_of_life_date')->where('end_of_life_date', '<=', now()->addDays(90));
+            $query->whereBetween('end_of_life_date', [now(), now()->addDays(90)]);
         }
 
         $assetModels = $query->orderBy('name')->paginate(15)->withQueryString();
 
         $summary = [
-            'total'        => AssetModel::count(),
-            'active'       => AssetModel::where('status', 'active')->count(),
-            'with_assets'  => AssetModel::has('assets')->count(),
-            'eol_soon'     => AssetModel::endOfLifeSoon()->count(),
+            'total' => AssetModel::count(),
+            'active' => AssetModel::where('status', 'active')->count(),
+            'with_assets' => AssetModel::has('assets')->count(),
+            'eol_soon' => AssetModel::endOfLifeSoon()->count(),
         ];
 
-        $brands     = Brand::active()->orderBy('name')->get(['id', 'name']);
+        $brands = Brand::active()->orderBy('name')->get(['id', 'name']);
         $categories = Category::forType('asset')->active()->orderBy('name')->get(['id', 'name']);
 
         return view('asset-models.index', compact('assetModels', 'summary', 'brands', 'categories'));
@@ -66,16 +77,16 @@ class AssetModelController extends Controller implements HasMiddleware
         $asset_model->load(['brand', 'category', 'assets.location', 'assets.employee']);
 
         $counts = [
-            'assets'     => $asset_model->assets()->count(),
-            'assigned'   => $asset_model->assets()->where('status', 'assigned')->count(),
-            'available'  => $asset_model->assets()->where('status', 'available')->count(),
+            'assets' => $asset_model->assets()->count(),
+            'assigned' => $asset_model->assets()->where('status', 'assigned')->count(),
+            'available' => $asset_model->assets()->where('status', 'available')->count(),
             'maintenance' => $asset_model->assets()->whereIn('status', ['maintenance', 'in_repair'])->count(),
-            'retired'    => $asset_model->assets()->where('status', 'retired')->count(),
+            'retired' => $asset_model->assets()->where('status', 'retired')->count(),
         ];
 
         $stats = [
-            'total_value'     => $asset_model->assets()->sum('purchase_cost'),
-            'avg_value'       => $asset_model->assets()->avg('purchase_cost'),
+            'total_value' => $asset_model->assets()->sum('purchase_cost'),
+            'avg_value' => $asset_model->assets()->avg('purchase_cost'),
         ];
 
         return view('asset-models.show', compact('asset_model', 'counts', 'stats'));
@@ -83,8 +94,9 @@ class AssetModelController extends Controller implements HasMiddleware
 
     public function create()
     {
-        $brands     = Brand::active()->orderBy('name')->get();
+        $brands = Brand::active()->orderBy('name')->get();
         $categories = Category::forType('asset')->active()->orderBy('name')->get();
+
         return view('asset-models.create', compact('brands', 'categories'));
     }
 
@@ -102,13 +114,15 @@ class AssetModelController extends Controller implements HasMiddleware
 
         $model = AssetModel::create($validated);
         AuditLog::log('created', $model, "Model '{$model->name}' was created");
+
         return redirect()->route('asset-models.show', $model)->with('success', 'Model created successfully.');
     }
 
     public function edit(AssetModel $asset_model)
     {
-        $brands     = Brand::active()->orderBy('name')->get();
+        $brands = Brand::active()->orderBy('name')->get();
         $categories = Category::forType('asset')->active()->orderBy('name')->get();
+
         return view('asset-models.create', compact('asset_model', 'brands', 'categories'));
     }
 
@@ -117,17 +131,22 @@ class AssetModelController extends Controller implements HasMiddleware
         $validated = $this->validateModel($request, $asset_model);
 
         if ($request->hasFile('image')) {
-            if ($asset_model->image) Storage::disk('public')->delete($asset_model->image);
+            if ($asset_model->image) {
+                Storage::disk('public')->delete($asset_model->image);
+            }
             $validated['image'] = $request->file('image')->store('models/images', 'public');
         }
         if ($request->hasFile('datasheet')) {
-            if ($asset_model->datasheet) Storage::disk('public')->delete($asset_model->datasheet);
+            if ($asset_model->datasheet) {
+                Storage::disk('public')->delete($asset_model->datasheet);
+            }
             $validated['datasheet'] = $request->file('datasheet')->store('models/datasheets', 'public');
         }
         $validated['updated_by'] = auth()->id();
 
         $asset_model->update($validated);
         AuditLog::log('updated', $asset_model, "Model '{$asset_model->name}' was updated");
+
         return redirect()->route('asset-models.show', $asset_model)->with('success', 'Model updated successfully.');
     }
 
@@ -139,6 +158,7 @@ class AssetModelController extends Controller implements HasMiddleware
 
         AuditLog::log('deleted', $asset_model, "Model '{$asset_model->name}' was deleted");
         $asset_model->delete();
+
         return redirect()->route('asset-models.index')->with('success', 'Model deleted successfully.');
     }
 
@@ -151,8 +171,9 @@ class AssetModelController extends Controller implements HasMiddleware
             ->where('brand_id', $brandId)
             ->orderBy('name')
             ->get(['id', 'name', 'model_number', 'brand_id', 'category_id',
-                    'default_warranty_months', 'useful_life_years', 'default_depreciation_rate',
-                    'specification_summary']);
+                'default_warranty_months', 'useful_life_years', 'default_depreciation_rate',
+                'specification_summary']);
+
         return response()->json($models);
     }
 
@@ -164,24 +185,24 @@ class AssetModelController extends Controller implements HasMiddleware
     private function validateModel(Request $request, ?AssetModel $model = null): array
     {
         return $request->validate([
-            'name'                    => 'required|string|max:255',
-            'brand_id'                => 'required|exists:brands,id',
-            'category_id'             => 'required|exists:categories,id',
-            'model_number'            => 'nullable|string|max:255',
-            'series'                  => 'nullable|string|max:255',
-            'sku'                     => 'nullable|string|max:255',
-            'part_number'             => 'nullable|string|max:255',
-            'description'             => 'nullable|string',
-            'release_year'            => 'nullable|integer|min:1900|max:' . (date('Y') + 5),
-            'end_of_life_date'        => 'nullable|date',
+            'name' => 'required|string|max:255',
+            'brand_id' => ['required', WorkspaceRules::exists(Brand::class)],
+            'category_id' => ['required', WorkspaceRules::exists(Category::class)->where('type', 'asset')],
+            'model_number' => 'nullable|string|max:255',
+            'series' => 'nullable|string|max:255',
+            'sku' => 'nullable|string|max:255',
+            'part_number' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'release_year' => 'nullable|integer|min:1900|max:'.(date('Y') + 5),
+            'end_of_life_date' => 'nullable|date',
             'default_warranty_months' => 'nullable|integer|min:0',
-            'useful_life_years'       => 'nullable|integer|min:0|max:50',
+            'useful_life_years' => 'nullable|integer|min:0|max:50',
             'default_depreciation_rate' => 'nullable|numeric|min:0|max:100',
-            'specification_summary'   => 'nullable|string',
-            'image'                   => 'nullable|image|mimes:jpg,jpeg,png,svg,webp|max:2048',
-            'datasheet'               => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx|max:10240',
-            'status'                  => 'required|in:' . implode(',', AssetModel::STATUSES),
-            'notes'                   => 'nullable|string',
+            'specification_summary' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'datasheet' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx|max:10240',
+            'status' => 'required|in:'.implode(',', AssetModel::STATUSES),
+            'notes' => 'nullable|string',
         ]);
     }
 }

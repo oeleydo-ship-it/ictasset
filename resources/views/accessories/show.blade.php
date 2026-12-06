@@ -33,8 +33,8 @@
                 </ol>
             </nav>
         </div>
-        @if(auth()->user()->role !== 'employee')
-            <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex gap-2 flex-wrap">
+            @if(auth()->user()?->hasPermission('accessories.edit'))
                 <a href="{{ route('accessories.edit', $accessory) }}" class="btn btn-outline-primary btn-sm">
                     <i class="bi bi-pencil me-1"></i>Edit
                 </a>
@@ -43,24 +43,26 @@
                         <i class="bi bi-box-arrow-in-down me-1"></i>Add Stock
                     </button>
                 @endif
-                @if($accessory->available_quantity > 0)
-                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#issueModal">
-                        <i class="bi bi-box-arrow-up me-1"></i>Issue
-                    </button>
-                @endif
-                @if($accessory->is_serialized)
-                    <a href="{{ route('accessories.manage-units', $accessory) }}" class="btn btn-outline-info btn-sm">
-                        <i class="bi bi-list-ul me-1"></i>Manage Units
-                    </a>
-                @endif
+            @endif
+            @if($accessory->status === 'active' && $accessory->available_quantity > 0 && auth()->user()?->hasPermission('accessories.issue'))
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#issueModal">
+                    <i class="bi bi-box-arrow-up me-1"></i>Issue
+                </button>
+            @endif
+            @if($accessory->is_serialized && auth()->user()?->hasPermission('accessories.view'))
+                <a href="{{ route('accessories.manage-units', $accessory) }}" class="btn btn-outline-info btn-sm">
+                    <i class="bi bi-list-ul me-1"></i>Manage Units
+                </a>
+            @endif
+            @if(auth()->user()?->hasPermission('accessories.edit'))
                 <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#adjustModal">
                     <i class="bi bi-sliders me-1"></i>Adjust
                 </button>
-                <a href="{{ route('accessories.history', $accessory) }}" class="btn btn-outline-dark btn-sm">
-                    <i class="bi bi-clock-history me-1"></i>History
-                </a>
-            </div>
-        @endif
+            @endif
+            <a href="{{ route('accessories.history', $accessory) }}" class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-clock-history me-1"></i>History
+            </a>
+        </div>
     </div>
 
     {{-- Main body --}}
@@ -208,7 +210,7 @@
                                             {{ $issue->expected_return_date?->format('M d, Y') ?? '-' }}
                                         </td>
                                         <td>
-                                            @if($accessory->is_returnable && $issue->has_remaining_to_return)
+                                            @if($accessory->is_returnable && $issue->has_remaining_to_return && auth()->user()?->hasPermission('accessories.return'))
                                                 <button type="button" class="btn btn-xs btn-outline-success"
                                                     style="font-size:11px;padding:2px 6px;"
                                                     data-bs-toggle="modal"
@@ -216,7 +218,7 @@
                                                     Return
                                                 </button>
                                             @endif
-                                            @if($issue->status === 'consumed')
+                                            @if($issue->status === 'consumed' && auth()->user()?->hasPermission('accessories.issue'))
                                                 <form action="{{ route('accessories.void-issue', [$accessory, $issue]) }}" method="POST" class="d-inline" onsubmit="return confirm('Void this consumed issue and restore {{ $issue->quantity }} unit(s) to stock?')">
                                                     @csrf
                                                     <button type="submit" class="btn btn-xs btn-outline-danger" style="font-size:11px;padding:2px 6px;">
@@ -271,7 +273,7 @@
         </div>
     </div>
 
-    @if(auth()->user()->role !== 'employee')
+    @if(auth()->user()?->hasAnyPermission(['accessories.edit', 'accessories.issue', 'accessories.return']))
 
         {{-- Stock Adjustment Modal --}}
         <div class="modal fade" id="adjustModal" tabindex="-1">

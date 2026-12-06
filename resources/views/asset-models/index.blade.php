@@ -12,7 +12,9 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('asset-models.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Model</a>
+        @if(auth()->user()?->hasPermission('models.create'))
+            <a href="{{ route('asset-models.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Model</a>
+        @endif
     </div>
 
     {{-- Summary Cards --}}
@@ -118,8 +120,12 @@
                             <td>
                                 <div class="action-btns">
                                     <a href="{{ route('asset-models.show', $model) }}" class="btn btn-icon btn-outline-secondary btn-sm"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('asset-models.edit', $model) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
-                                    <form method="POST" action="{{ route('asset-models.destroy', $model) }}" class="d-inline" onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button></form>
+                                    @if(auth()->user()?->hasPermission('models.edit'))
+                                        <a href="{{ route('asset-models.edit', $model) }}" class="btn btn-icon btn-outline-primary btn-sm"><i class="bi bi-pencil"></i></a>
+                                    @endif
+                                    @if(auth()->user()?->hasPermission('models.delete'))
+                                        <form method="POST" action="{{ route('asset-models.destroy', $model) }}" class="d-inline" onsubmit="return confirm('Delete?')">@csrf @method('DELETE')<button class="btn btn-icon btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button></form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

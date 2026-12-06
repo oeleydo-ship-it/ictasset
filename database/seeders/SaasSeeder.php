@@ -6,6 +6,7 @@ use App\Models\EmailTemplate;
 use App\Models\PaymentGateway;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
+use App\Models\SaasPage;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Seeder;
@@ -31,6 +32,8 @@ class SaasSeeder extends Seeder
             PlatformSetting::query()->firstOrCreate(['key' => $key], ['value' => $value]);
         }
 
+        $allFeatureKeys = array_keys(Plan::FEATURE_CATALOG);
+
         $plans = [
             [
                 'name' => 'Starter',
@@ -42,9 +45,20 @@ class SaasSeeder extends Seeder
                 'is_featured' => false,
                 'max_users' => 5,
                 'max_assets' => 100,
+                'max_employees' => 50,
+                'max_locations' => 5,
+                'max_licenses' => 10,
+                'max_accessories' => 25,
+                'max_consumables' => 25,
+                'max_components' => 25,
+                'max_storage_mb' => 250,
                 'trial_days' => 14,
+                'grace_period_days' => 7,
                 'sort_order' => 1,
-                'features' => ['Up to 5 users', '100 assets', 'Email support'],
+                'features' => ['Up to 5 users', '100 assets', 'Requests & maintenance', 'Email support'],
+                'feature_flags' => collect($allFeatureKeys)->mapWithKeys(fn (string $key): array => [
+                    $key => in_array($key, ['item_requests', 'maintenance', 'qr_scan'], true),
+                ])->all(),
             ],
             [
                 'name' => 'Professional',
@@ -56,9 +70,20 @@ class SaasSeeder extends Seeder
                 'is_featured' => true,
                 'max_users' => 25,
                 'max_assets' => 2000,
+                'max_employees' => 500,
+                'max_locations' => 50,
+                'max_licenses' => 200,
+                'max_accessories' => 500,
+                'max_consumables' => 500,
+                'max_components' => 500,
+                'max_storage_mb' => 2048,
                 'trial_days' => 14,
+                'grace_period_days' => 7,
                 'sort_order' => 2,
-                'features' => ['25 users', '2,000 assets', 'SMTP + reports', 'Priority support'],
+                'features' => ['25 users', '2,000 assets', 'SMTP + reports + imports', 'Priority support'],
+                'feature_flags' => collect($allFeatureKeys)->mapWithKeys(fn (string $key): array => [
+                    $key => $key !== 'audit_logs',
+                ])->all(),
             ],
             [
                 'name' => 'Enterprise',
@@ -70,9 +95,20 @@ class SaasSeeder extends Seeder
                 'is_featured' => false,
                 'max_users' => null,
                 'max_assets' => null,
+                'max_employees' => null,
+                'max_locations' => null,
+                'max_licenses' => null,
+                'max_accessories' => null,
+                'max_consumables' => null,
+                'max_components' => null,
+                'max_storage_mb' => null,
                 'trial_days' => 30,
+                'grace_period_days' => 14,
                 'sort_order' => 3,
-                'features' => ['Unlimited users', 'Unlimited assets', 'Custom SMTP', 'Account manager'],
+                'features' => ['Unlimited users', 'Unlimited assets', 'Audit logs & custom SMTP', 'Account manager'],
+                'feature_flags' => collect($allFeatureKeys)->mapWithKeys(fn (string $key): array => [
+                    $key => true,
+                ])->all(),
             ],
         ];
 
@@ -104,6 +140,8 @@ class SaasSeeder extends Seeder
         foreach ($templates as $template) {
             EmailTemplate::query()->firstOrCreate(['slug' => $template['slug']], $template + ['is_active' => true]);
         }
+
+        SaasPage::ensureDefaultsExist();
 
         $workspace = Workspace::query()->first();
         if ($workspace) {

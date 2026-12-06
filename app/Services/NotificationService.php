@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\WorkspaceContext;
 
 class NotificationService
 {
@@ -14,19 +15,25 @@ class NotificationService
     {
         return Notification::create([
             'user_id' => $userId,
-            'type'    => $type,
-            'title'   => $title,
+            'type' => $type,
+            'title' => $title,
             'message' => $message,
-            'data'    => $data,
+            'data' => $data,
         ]);
     }
 
     /**
      * Send a notification to all admin users.
      */
-    public static function notifyAdmins(string $type, string $title, string $message, array $data = []): void
+    public static function notifyAdmins(string $type, string $title, string $message, array $data = [], ?int $workspaceId = null): void
     {
-        $admins = User::where('role', 'admin')->where('is_active', true)->get();
+        $workspaceId ??= WorkspaceContext::id();
+
+        if (! $workspaceId) {
+            return;
+        }
+
+        $admins = User::forWorkspace($workspaceId)->where('role', 'admin')->where('is_active', true)->where('status', 'active')->get();
         foreach ($admins as $admin) {
             self::notify($admin->id, $type, $title, $message, $data);
         }
@@ -37,7 +44,13 @@ class NotificationService
      */
     public static function notifyStaff(string $type, string $title, string $message, array $data = []): void
     {
-        $staff = User::whereIn('role', ['admin', 'it_staff'])->where('is_active', true)->get();
+        $workspaceId = WorkspaceContext::id();
+
+        if (! $workspaceId) {
+            return;
+        }
+
+        $staff = User::forWorkspace($workspaceId)->whereIn('role', ['admin', 'it_staff'])->where('is_active', true)->where('status', 'active')->get();
         foreach ($staff as $user) {
             self::notify($user->id, $type, $title, $message, $data);
         }

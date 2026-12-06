@@ -100,6 +100,11 @@
                 </div>
 
                 @error('items') <div class="alert alert-danger py-2 small">{{ $message }}</div> @enderror
+                @foreach($errors->get('items.*') as $messages)
+                    @foreach($messages as $message)
+                        <div class="alert alert-danger py-2 small">{{ $message }}</div>
+                    @endforeach
+                @endforeach
 
                 <div id="itemsContainer">
                     {{-- Item rows will be added here by JS --}}
@@ -166,11 +171,11 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Quantity <span class="text-danger">*</span></label>
-                    <input type="number" name="items[__INDEX__][quantity]" class="form-control" value="1" min="1" required>
+                    <input type="number" name="items[__INDEX__][quantity]" class="form-control item-quantity" value="1" min="1" required>
                 </div>
                 <div class="col-md-7">
                     <label class="form-label">Specification Notes</label>
-                    <input type="text" name="items[__INDEX__][specification_notes]" class="form-control" placeholder="Any specific requirements...">
+                    <input type="text" name="items[__INDEX__][specification_notes]" class="form-control item-spec-notes" placeholder="Any specific requirements...">
                 </div>
             </div>
         </div>
@@ -187,18 +192,24 @@
         const optionsUrl = '{{ route("api.request-options-by-type") }}';
         const itemsUrl   = '{{ route("api.request-items-by-type") }}';
 
-        function addItemRow() {
+        function addItemRow(data) {
+            data = data || {};
             const html = template.innerHTML.replace(/__INDEX__/g, itemIndex);
             const div = document.createElement('div');
             div.innerHTML = html;
             const row = div.firstElementChild;
             container.appendChild(row);
 
-            // Set item type from request type and load options
+            // Pre-fill simple fields
+            if (data.quantity) row.querySelector('.item-quantity').value = data.quantity;
+            if (data.specification_notes) row.querySelector('.item-spec-notes').value = data.specification_notes;
+
+            // Set item type
             const typeSelect = row.querySelector('.item-type-select');
-            if (reqType.value) {
+            if (data.item_type) {
+                typeSelect.value = data.item_type;
+            } else if (reqType.value) {
                 typeSelect.value = reqType.value;
-                loadOptions(row);
             }
 
             // Wire up remove
@@ -212,6 +223,16 @@
             // Wire up dynamic loading
             wireItemLoading(row);
 
+            // Load options and pre-select saved values
+            if (typeSelect.value) {
+                loadOptions(row, {
+                    category_id: data.category_id || '',
+                    brand_id: data.brand_id || '',
+                    model_id: data.model_id || '',
+                    item_id: data.item_id || ''
+                });
+            }
+
             itemIndex++;
             renumberItems();
         }
@@ -222,21 +243,17 @@
             });
         }
 
-        function populateSelect(select, items, placeholder) {
-            const currentVal = select.value;
+        function populateSelect(select, items, placeholder, preselect) {
             select.innerHTML = '<option value="">' + placeholder + '</option>';
             items.forEach(function(item) {
                 const opt = new Option(item.name, item.id);
+                if (preselect && String(item.id) === String(preselect)) opt.selected = true;
                 select.add(opt);
             });
-            // Restore previous selection if still valid
-            if (currentVal) {
-                select.value = currentVal;
-                if (!select.value) select.selectedIndex = 0;
-            }
         }
 
-        function loadOptions(row) {
+        function loadOptions(row, preselect) {
+            preselect = preselect || {};
             const typeSelect     = row.querySelector('.item-type-select');
             const catSelect      = row.querySelector('.item-category');
             const brandSelect    = row.querySelector('.item-brand');
@@ -260,19 +277,19 @@
             fetch(optionsUrl + '?type=' + type)
                 .then(r => r.json())
                 .then(data => {
-                    populateSelect(catSelect, data.categories, 'Any Category');
-                    populateSelect(brandSelect, data.brands, 'Any Brand');
+                    populateSelect(catSelect, data.categories, 'Any Category', preselect.category_id);
+                    populateSelect(brandSelect, data.brands, 'Any Brand', preselect.brand_id);
                     if (type === 'asset') {
-                        populateSelect(modelSelect, data.models, 'Any Model');
+                        populateSelect(modelSelect, data.models, 'Any Model', preselect.model_id);
                     } else {
                         modelSelect.innerHTML = '<option value="">N/A</option>';
                     }
-                    // Also load specific items
-                    loadSpecificItems(row);
+                    // Load specific items and pre-select
+                    loadSpecificItems(row, preselect.item_id);
                 });
         }
 
-        function loadSpecificItems(row) {
+        function loadSpecificItems(row, preselectId) {
             const type       = row.querySelector('.item-type-select').value;
             const categoryId = row.querySelector('.item-category').value;
             const brandId    = row.querySelector('.item-brand').value;
@@ -292,25 +309,39 @@
                         const label = item.asset_code
                             ? item.name + ' (' + item.asset_code + ')'
                             : item.name + (item.available_quantity !== undefined ? ' (Avail: ' + item.available_quantity + ')' : '');
-                        specific.add(new Option(label, item.id));
+                        const opt = new Option(label, item.id);
+                        if (preselectId && String(item.id) === String(preselectId)) opt.selected = true;
+                        specific.add(opt);
                     });
                 });
         }
 
-        function wireItemLoading(row) {
-            const typeSelect  = row.querySelector('.item-type-select');
-            const catSelect   = row.querySelector('.item-category');
-            const brandSelect = row.querySelector('.item-brand');
+        function refreshModels(row, preselectModelId) {
+            const type = row.querySelector('.item-type-select').value;
+            const modelSelect = row.querySelector('.item-model');
+            if (type !== 'asset' || !modelSelect) return;
 
-            typeSelect.addEventListener('change', function() {
+            const categoryId = row.querySelector('.item-category').value;
+            const brandId = row.querySelector('.item-brand').value;
+            let url = optionsUrl + '?type=asset';
+            if (categoryId) url += '&category_id=' + encodeURIComponent(categoryId);
+            if (brandId) url += '&brand_id=' + encodeURIComponent(brandId);
+
+            fetch(url)
+                .then(r => r.json())
+                .then(data => populateSelect(modelSelect, data.models || [], 'Any Model', preselectModelId));
+        }
+
+        function wireItemLoading(row) {
+            row.querySelector('.item-type-select').addEventListener('change', function() {
                 loadOptions(row);
             });
-
-            catSelect.addEventListener('change', function() {
+            row.querySelector('.item-category').addEventListener('change', function() {
+                refreshModels(row);
                 loadSpecificItems(row);
             });
-
-            brandSelect.addEventListener('change', function() {
+            row.querySelector('.item-brand').addEventListener('change', function() {
+                refreshModels(row);
                 loadSpecificItems(row);
             });
         }
@@ -323,10 +354,16 @@
             });
         });
 
-        addBtn.addEventListener('click', addItemRow);
+        addBtn.addEventListener('click', function() { addItemRow(); });
 
-        // Add initial row
-        addItemRow();
+        // Pre-load existing items
+        @php($initialItems = old('items', []))
+        const existingItems = @json(is_array($initialItems) ? array_values($initialItems) : []);
+        if (existingItems.length > 0) {
+            existingItems.forEach(function(item) { addItemRow(item); });
+        } else {
+            addItemRow();
+        }
     });
     </script>
 

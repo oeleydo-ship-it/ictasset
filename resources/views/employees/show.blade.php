@@ -55,7 +55,7 @@
         <div class="card mb-3">
             <div class="card-body text-center p-4">
                 @if($e->photo)
-                    <img src="{{ Storage::url($e->photo) }}" alt="{{ $e->display_name }}" class="rounded-circle mb-3" style="width:72px;height:72px;object-fit:cover;">
+                    <img src="{{ Storage::disk('public')->url($e->photo) }}" alt="{{ $e->display_name }}" class="rounded-circle mb-3" style="width:72px;height:72px;object-fit:cover;">
                 @else
                     <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3 fw-bold"
                          style="width:72px;height:72px;font-size:1.6rem;">
@@ -341,7 +341,7 @@
                                                     @endif
                                                 </td>
                                                 <td><small>{{ $la->softwareLicense->publisher ?? '—' }}</small></td>
-                                                <td class="text-nowrap"><small>{{ $la->assigned_date->format('M d, Y') }}</small></td>
+                                                <td class="text-nowrap"><small>{{ ($la->assigned_at ?? $la->assigned_date)?->format('M d, Y') ?? '—' }}</small></td>
                                                 <td class="text-nowrap">
                                                     @if($la->softwareLicense->expiry_date)
                                                         <span class="badge bg-{{ $la->softwareLicense->is_expired ? 'danger' : ($la->softwareLicense->is_expiring_soon ? 'warning' : 'success') }}">

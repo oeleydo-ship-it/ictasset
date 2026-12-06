@@ -12,7 +12,9 @@
                 </ol>
             </nav>
         </div>
-        <a href="{{ route('assignments.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Assignment</a>
+        @if(auth()->user()?->hasPermission('assignments.create'))
+            <a href="{{ route('assignments.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Assignment</a>
+        @endif
     </div>
 
     {{-- Summary Cards --}}
@@ -101,8 +103,12 @@
                     @forelse($assignments as $a)
                         <tr class="{{ $a->is_overdue ? 'table-danger' : '' }}">
                             <td>
-                                <a href="{{ route('assets.show', $a->asset) }}" class="text-decoration-none fw-medium">{{ $a->asset->name }}</a>
-                                <br><small class="text-muted font-monospace">{{ $a->asset->asset_code }}</small>
+                                @if($a->asset && !$a->asset->trashed())
+                                    <a href="{{ route('assets.show', $a->asset) }}" class="text-decoration-none fw-medium">{{ $a->asset->name }}</a>
+                                @else
+                                    <span class="fw-medium text-muted">{{ $a->asset?->name ?? 'Deleted Asset' }}</span>
+                                @endif
+                                <br><small class="text-muted font-monospace">{{ $a->asset?->asset_code ?? '-' }}</small>
                             </td>
                             <td><span class="badge bg-{{ $a->type_badge }}">{{ ucfirst($a->assignment_type) }}</span></td>
                             <td>
@@ -132,8 +138,12 @@
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
                                 @if(in_array($a->status, ['assigned', 'deployed']))
-                                    <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#returnModal{{ $a->id }}" title="Return"><i class="bi bi-box-arrow-in-left"></i></button>
-                                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#transferModal{{ $a->id }}" title="Transfer"><i class="bi bi-arrow-left-right"></i></button>
+                                    @if(auth()->user()?->hasPermission('assignments.return'))
+                                        <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#returnModal{{ $a->id }}" title="Return"><i class="bi bi-box-arrow-in-left"></i></button>
+                                    @endif
+                                    @if(auth()->user()?->hasPermission('assignments.transfer'))
+                                        <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#transferModal{{ $a->id }}" title="Transfer"><i class="bi bi-arrow-left-right"></i></button>
+                                    @endif
                                 @endif
                             </td>
                         </tr>
@@ -166,7 +176,7 @@
                         @csrf @method('PATCH')
                         <div class="modal-body">
                             <div class="alert alert-info py-2 mb-3">
-                                <strong>{{ $a->asset->asset_code }}</strong> — {{ $a->asset->name }}<br>
+                                <strong>{{ $a->asset?->asset_code ?? '-' }}</strong> — {{ $a->asset?->name ?? 'Deleted Asset' }}<br>
                                 <small>{{ ucfirst($a->assignment_type) }}: {{ $a->assigned_to_name }} · Since {{ $a->assigned_date->format('M d, Y') }}</small>
                             </div>
                             <div class="mb-3">
@@ -222,7 +232,7 @@
                         @csrf
                         <div class="modal-body">
                             <div class="alert alert-secondary py-2 mb-3">
-                                <strong>{{ $a->asset->asset_code }}</strong> — {{ $a->asset->name }}<br>
+                                <strong>{{ $a->asset?->asset_code ?? '-' }}</strong> — {{ $a->asset?->name ?? 'Deleted Asset' }}<br>
                                 <small>Currently: {{ ucfirst($a->assignment_type) }} → {{ $a->assigned_to_name }}</small>
                             </div>
                             <div class="mb-3">
@@ -248,6 +258,15 @@
                                     @endforeach
                                 </select>
                                 <div class="form-text transfer-target-help">Select the target for the chosen assignment type.</div>
+                            </div>
+                            <div class="mb-3 transfer-loc-department-wrap" style="display:none;">
+                                <label class="form-label">Department at Location <span class="text-danger">*</span></label>
+                                <select name="loc_department_id" class="form-select transfer-loc-department-select">
+                                    <option value="">Select department</option>
+                                    @foreach($departments as $department)
+                                        <option value="{{ $department->id }}">{{ $department->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                             <input type="hidden" name="employee_id" value="">
                             <input type="hidden" name="location_id" value="">
@@ -275,6 +294,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const employeeInput = modal.querySelector('input[name="employee_id"]');
         const locationInput = modal.querySelector('input[name="location_id"]');
         const departmentInput = modal.querySelector('input[name="department_id"]');
+        const locDeptWrap = modal.querySelector('.transfer-loc-department-wrap');
+        const locDeptSelect = modal.querySelector('.transfer-loc-department-select');
 
         if (!typeSelect || !targetSelect || !employeeInput || !locationInput || !departmentInput) {
             return;
@@ -311,6 +332,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const rebuildTargetOptions = function() {
             const selectedType = typeSelect.value;
+            if (locDeptWrap && locDeptSelect) {
+                const isLocation = selectedType === 'location';
+                locDeptWrap.style.display = isLocation ? '' : 'none';
+                locDeptSelect.required = isLocation;
+                if (!isLocation) {
+                    locDeptSelect.value = '';
+                }
+            }
             const options = allOptions.filter(function(opt) {
                 return !opt.value || opt.type === selectedType;
             });

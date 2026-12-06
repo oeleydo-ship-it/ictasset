@@ -22,7 +22,7 @@
                     <li><a class="dropdown-item" href="{{ route('accessories.export','excel').'?'.http_build_query(request()->query()) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel</a></li>
                 </ul>
             </div>
-            @if(auth()->user()->role !== 'employee')
+            @if(auth()->user()?->hasPermission('accessories.create'))
                 <a href="{{ route('accessories.create') }}" class="btn btn-primary btn-sm">
                     <i class="bi bi-plus-lg me-1"></i>Add Accessory
                 </a>
@@ -143,33 +143,30 @@
                                         class="btn btn-sm btn-outline-secondary" title="View">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                    @if(auth()->user()->role !== 'employee')
+                                    @if(auth()->user()?->hasPermission('accessories.edit'))
                                         <a href="{{ route('accessories.edit', $acc) }}"
                                             class="btn btn-sm btn-outline-primary" title="Edit">
                                             <i class="bi bi-pencil"></i>
                                         </a>
-                                        @if($acc->tracking_type === 'serialized')
-                                            <a href="{{ route('accessories.manage-units', $acc) }}"
-                                                class="btn btn-sm btn-outline-info" title="Manage Units">
-                                                <i class="bi bi-list-ul"></i>
-                                            </a>
-                                        @endif
-                                        <a href="{{ route('accessories.history', $acc) }}"
-                                            class="btn btn-sm btn-outline-dark" title="History">
-                                            <i class="bi bi-clock-history"></i>
+                                    @endif
+                                    @if($acc->tracking_type === 'serialized' && auth()->user()?->hasPermission('accessories.view'))
+                                        <a href="{{ route('accessories.manage-units', $acc) }}"
+                                            class="btn btn-sm btn-outline-info" title="Manage Units">
+                                            <i class="bi bi-list-ul"></i>
                                         </a>
-                                        @php
-                                            $deleteBlocked = $acc->available_quantity > 0 || $acc->activeIssues()->exists();
-                                            $deleteTitle = $acc->activeIssues()->exists()
-                                                ? 'Cannot delete: accessory has active issues.'
-                                                : ($acc->available_quantity > 0
-                                                    ? 'Cannot delete: clear available stock first.'
-                                                    : 'Delete');
-                                        @endphp
-                                        @if($deleteBlocked)
+                                    @endif
+                                    <a href="{{ route('accessories.history', $acc) }}"
+                                        class="btn btn-sm btn-outline-dark" title="History">
+                                        <i class="bi bi-clock-history"></i>
+                                    </a>
+                                    @php
+                                        $hasActiveIssues = $acc->activeIssues()->exists();
+                                    @endphp
+                                    @if(auth()->user()?->hasPermission('accessories.delete'))
+                                        @if($hasActiveIssues)
                                             <button type="button"
                                                 class="btn btn-sm btn-outline-danger"
-                                                title="{{ $deleteTitle }}"
+                                                title="Cannot delete: accessory has active issues."
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#deleteBlockedAccessoryModal{{ $acc->id }}">
                                                 <i class="bi bi-trash"></i>
@@ -179,14 +176,14 @@
                                                 class="d-inline"
                                                 onsubmit="return confirm('Delete this accessory? This cannot be undone.');">
                                                 @csrf @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ $deleteTitle }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             </form>
                                         @endif
                                     @endif
                                 </div>
-                                @if(auth()->user()->role !== 'employee' && $deleteBlocked)
+                                @if(auth()->user()?->hasPermission('accessories.delete') && $hasActiveIssues)
                                     <div class="modal fade" id="deleteBlockedAccessoryModal{{ $acc->id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog modal-dialog-centered">
                                             <div class="modal-content">
@@ -195,14 +192,9 @@
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
-                                                    <p class="mb-2">`{{ $acc->name }}` cannot be deleted yet.</p>
+                                                    <p class="mb-2"><strong>{{ $acc->name }}</strong> cannot be deleted yet.</p>
                                                     <ul class="mb-0 ps-3">
-                                                        @if($acc->activeIssues()->exists())
-                                                            <li>It has active issued records that must be returned or closed first.</li>
-                                                        @endif
-                                                        @if($acc->available_quantity > 0)
-                                                            <li>It still has `{{ $acc->available_quantity }}` available stock.</li>
-                                                        @endif
+                                                        <li>It has active issued records that must be returned or closed first.</li>
                                                     </ul>
                                                 </div>
                                                 <div class="modal-footer">

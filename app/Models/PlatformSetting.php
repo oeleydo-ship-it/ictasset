@@ -14,11 +14,20 @@ class PlatformSetting extends Model
 
     public static function get(string $key, mixed $default = null): mixed
     {
-        return Cache::rememberForever('platform_setting_'.$key, function () use ($key, $default) {
+        $cached = Cache::rememberForever('platform_setting_'.$key, function () use ($key) {
             $setting = self::query()->where('key', $key)->first();
 
-            return $setting ? $setting->value : $default;
+            return [
+                'found' => (bool) $setting,
+                'value' => $setting?->value,
+            ];
         });
+
+        if (is_array($cached) && array_key_exists('found', $cached)) {
+            return $cached['found'] ? $cached['value'] : $default;
+        }
+
+        return $cached ?? $default;
     }
 
     public static function set(string $key, mixed $value): self

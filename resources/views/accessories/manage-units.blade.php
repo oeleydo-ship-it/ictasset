@@ -15,9 +15,11 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addUnitModal">
-                <i class="bi bi-plus-lg me-1"></i>Add Unit
-            </button>
+            @if(auth()->user()?->hasPermission('accessories.create'))
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addUnitModal">
+                    <i class="bi bi-plus-lg me-1"></i>Add Unit
+                </button>
+            @endif
             <a href="{{ route('accessories.show', $accessory) }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left me-1"></i>Back
             </a>
@@ -132,21 +134,25 @@
                                 <td><small class="text-muted">{{ Str::limit($unit->notes, 30) ?? '-' }}</small></td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
-                                        <button type="button" class="btn btn-xs btn-outline-primary"
-                                            style="font-size:11px;padding:2px 8px;"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editUnitModal{{ $unit->id }}">
-                                            Edit
-                                        </button>
-                                        <form action="{{ route('accessories.delete-unit', [$accessory, $unit]) }}" method="POST"
-                                            onsubmit="return confirm('Delete this unit? This action cannot be undone.');"
-                                            class="d-inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-xs btn-outline-danger" style="font-size:11px;padding:2px 8px;">
-                                                Delete
+                                        @if(auth()->user()?->hasPermission('accessories.edit'))
+                                            <button type="button" class="btn btn-xs btn-outline-primary"
+                                                style="font-size:11px;padding:2px 8px;"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editUnitModal{{ $unit->id }}">
+                                                Edit
                                             </button>
-                                        </form>
+                                        @endif
+                                        @if(auth()->user()?->hasPermission('accessories.delete'))
+                                            <form action="{{ route('accessories.delete-unit', [$accessory, $unit]) }}" method="POST"
+                                                onsubmit="return confirm('Delete this unit? This action cannot be undone.');"
+                                                class="d-inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-xs btn-outline-danger" style="font-size:11px;padding:2px 8px;">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
