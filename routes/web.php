@@ -14,6 +14,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Auth\SetupAdminController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CategoryController;
@@ -86,6 +87,8 @@ Route::middleware(['installed'])->group(function () {
     Route::get('/terms', [LandingController::class, 'terms'])->name('saas.terms');
 
     // --- Auth Routes ---
+    Route::get('/setup', [SetupAdminController::class, 'show'])->name('setup.admin');
+    Route::post('/setup', [SetupAdminController::class, 'store'])->middleware('throttle:10,1')->name('setup.admin.store');
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login']);
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');

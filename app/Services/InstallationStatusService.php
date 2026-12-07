@@ -196,6 +196,19 @@ class InstallationStatusService
         }
     }
 
+    public function needsInitialAdminSetup(): bool
+    {
+        if ($this->shouldRunInstaller(checkDatabase: false)) {
+            return false;
+        }
+
+        try {
+            return Schema::hasTable('users') && ! DB::table('users')->exists();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     protected function parseNullableBool(mixed $value): ?bool
     {
         if (is_bool($value)) {
